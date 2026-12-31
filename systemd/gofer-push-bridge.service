@@ -1,0 +1,23 @@
+[Unit]
+Description=Gofer Read-Only SQLite WAL CDC Push Bridge (to ntfy)
+After=gofer.service ntfy.service
+Wants=gofer.service ntfy.service
+
+[Service]
+Type=simple
+User=gofer
+Group=gofer
+EnvironmentFile=/etc/gofer/push-bridge.env
+ExecStart=/usr/bin/python3 /opt/mail-push-stack/bridge/gofer-push-bridge.py
+Restart=on-failure
+RestartSec=5
+MemoryHigh=32M
+MemoryMax=64M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadOnlyPaths=/var/lib/gofer
+ReadWritePaths=/var/lib/gofer-push
+
+[Install]
+WantedBy=multi-user.target

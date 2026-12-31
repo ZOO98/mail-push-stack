@@ -1,0 +1,10 @@
+[Unit]
+Description=Auto-update Gofer, ntfy, and mail-push-stack bridge (with SHA-256 verification & rollback)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/mail-push-stack/scripts/auto-update.sh
+Nice=10
+IOSchedulingClass=idle

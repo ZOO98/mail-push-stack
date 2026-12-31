@@ -1,0 +1,23 @@
+[Unit]
+Description=Gofer Lightweight Self-Hosted Webmail
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=gofer
+Group=gofer
+WorkingDirectory=/var/lib/gofer
+EnvironmentFile=/etc/gofer/gofer.env
+ExecStart=/opt/gofer/gofer
+Restart=on-failure
+RestartSec=5
+MemoryHigh=180M
+MemoryMax=280M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/gofer
+
+[Install]
+WantedBy=multi-user.target

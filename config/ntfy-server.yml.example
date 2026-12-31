@@ -1,0 +1,10 @@
+base-url: "https://ntfy.example.com"
+listen-http: "127.0.0.1:8095"
+behind-proxy: true
+cache-file: "/var/lib/ntfy/cache.db"
+cache-duration: "72h"
+auth-file: "/var/lib/ntfy/user.db"
+auth-default-access: "deny-all"
+keepalive-interval: "45s"
+enable-login: true
+enable-signup: false
