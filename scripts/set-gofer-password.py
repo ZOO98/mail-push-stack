@@ -119,11 +119,11 @@ def main() -> int:
             return 1
 
         user_id, username, display_name = target
-        print(f"Target Gofer user: {username} ({display_name}, id={user_id})")
-        pw1 = getpass.getpass(f"New password (min {MIN_LEN} chars, hidden): ")
-        pw2 = getpass.getpass("Confirm new password (hidden): ")
+        print(f"目标 Gofer 用户：{username}（{display_name}，id={user_id}）")
+        pw1 = getpass.getpass(f"请输入新密码（至少 {MIN_LEN} 位，输入不回显）：")
+        pw2 = getpass.getpass("请再次输入确认新密码（输入不回显）：")
         if pw1 != pw2:
-            print("[ERR] Passwords do not match.", file=sys.stderr)
+            print("[错误] 两次输入的密码不一致。", file=sys.stderr)
             return 1
 
         phc = hash_gofer_argon2id(pw1)
@@ -142,8 +142,8 @@ def main() -> int:
             con.execute("UPDATE users SET auth_version = auth_version + 1, updated_at = ? WHERE id = ?", (now, user_id))
             con.execute("DELETE FROM auth_throttle")
 
-        print(f"[OK] Password updated for '{username}' ({len(pw1)} chars, Argon2id RFC 9106).")
-        print("You can now sign in at your Gofer URL using the new password (existing sessions invalidated).")
+        print(f"[完成] 已更新用户 '{username}' 的密码（共 {len(pw1)} 位，Argon2id RFC 9106）。")
+        print("现在可以直接使用新密码登录 Gofer（旧会话已自动失效）。")
         return 0
     except ValueError as e:
         print(f"[ERR] {e}", file=sys.stderr)

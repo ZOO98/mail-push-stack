@@ -157,12 +157,12 @@ update_stack_repo() {
   sleep 2
   if systemctl is-active --quiet gofer-push-bridge.service; then
     log "Updated mail-push-stack (${before} -> ${after}) and restarted gofer-push-bridge."
-    notify "Mail Stack Updated" "Bridge repo updated: ${before} -> ${after}" 3
+    notify "邮件推送栈已更新" "桥接仓库已自动同步：${before} -> ${after}" 3
   else
     log "[WARN] gofer-push-bridge failed after repo update; rolling back to ${before}"
     git -C "$STACK_DIR" reset --hard "$before"
     systemctl restart gofer-push-bridge.service || true
-    notify "Mail Stack Rollback" "Bridge failed after ${after}; rolled back to ${before}." 4
+    notify "邮件推送栈已自动回滚" "桥接服务在 ${after} 启动异常，已回滚至 ${before}。" 4
   fi
 }
 
@@ -198,7 +198,7 @@ update_gofer() {
   actual="$(sha256sum "${tmpdir}/${asset}" | awk '{print $1}')"
   if [[ -z "$expected" || "$expected" != "$actual" ]]; then
     log "[ERR] Gofer SHA-256 mismatch! expected=${expected} actual=${actual}"
-    notify "Gofer Update Aborted" "SHA-256 verification failed for ${latest}." 4
+    notify "Gofer 更新已中止" "${latest} 的官方 SHA-256 校验未通过，已自动放弃升级。" 4
     return 1
   fi
   log "Gofer SHA-256 verified (${actual:0:12}...)"
@@ -217,12 +217,12 @@ update_gofer() {
     echo "$latest" > "${STATE_DIR}/gofer.version"
     rm -f "${GOFER_BIN}.bak"
     log "Gofer upgraded successfully: ${cur} -> ${latest}"
-    notify "Gofer Upgraded" "Successfully upgraded to ${latest} (SHA-256 verified)." 3
+    notify "Gofer 已自动升级" "已成功升级至 ${latest}（通过 SHA-256 校验与健康检查）。" 3
   else
     log "[ERR] Gofer health check failed after ${latest}; rolling back!"
     mv -f "${GOFER_BIN}.bak" "$GOFER_BIN"
     systemctl restart gofer.service || true
-    notify "Gofer Rollback" "Health check failed on ${latest}; rolled back to ${cur}." 5
+    notify "Gofer 已自动回滚" "${latest} 健康检查未通过，已安全回滚至 ${cur}。" 5
     return 1
   fi
 }
@@ -258,7 +258,7 @@ update_ntfy() {
   actual="$(sha256sum "${tmpdir}/${asset}" | awk '{print $1}')"
   if [[ -z "$expected" || "$expected" != "$actual" ]]; then
     log "[ERR] ntfy SHA-256 mismatch! expected=${expected} actual=${actual}"
-    notify "ntfy Update Aborted" "SHA-256 verification failed for ${latest}." 4
+    notify "ntfy 更新已中止" "${latest} 的官方 SHA-256 校验未通过，已自动放弃升级。" 4
     return 1
   fi
   log "ntfy SHA-256 verified (${actual:0:12}...)"
@@ -276,12 +276,12 @@ update_ntfy() {
     echo "$latest" > "${STATE_DIR}/ntfy.version"
     rm -f "${NTFY_BIN}.bak"
     log "ntfy upgraded successfully: ${cur} -> ${latest}"
-    notify "ntfy Upgraded" "Successfully upgraded to ${latest} (SHA-256 verified)." 3
+    notify "ntfy 已自动升级" "已成功升级至 ${latest}（通过 SHA-256 校验与健康检查）。" 3
   else
     log "[ERR] ntfy health check failed after ${latest}; rolling back!"
     mv -f "${NTFY_BIN}.bak" "$NTFY_BIN"
     systemctl restart ntfy.service || true
-    notify "ntfy Rollback" "Health check failed on ${latest}; rolled back to ${cur}." 5
+    notify "ntfy 已自动回滚" "${latest} 健康检查未通过，已安全回滚至 ${cur}。" 5
     return 1
   fi
 }

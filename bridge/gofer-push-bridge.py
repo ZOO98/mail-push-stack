@@ -99,8 +99,8 @@ def query_new_inbox_messages(last_id):
           m.id,
           a.email_address,
           COALESCE(NULLIF(a.display_name, ''), a.email_address) AS account_label,
-          COALESCE(NULLIF(m.from_name, ''), m.from_email, 'Unknown') AS sender,
-          COALESCE(NULLIF(m.subject, ''), '(No Subject)') AS subject,
+          COALESCE(NULLIF(m.from_name, ''), m.from_email, '未知发件人') AS sender,
+          COALESCE(NULLIF(m.subject, ''), '(无主题)') AS subject,
           COALESCE(NULLIF(m.preview_text, ''), NULLIF(m.snippet, ''), '') AS preview,
           COALESCE(m.date_received, m.date_sent, m.created_at) AS msg_time
         FROM messages m
