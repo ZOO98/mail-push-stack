@@ -36,6 +36,7 @@ Decouples the **Mail Data Plane** from the **Push Signaling Plane** via a read-o
   - Live post-restart **health check + automatic rollback** on failure
   - Push notifications via `ntfy` on upgrade/rollback events
 - `scripts/enable-https.sh`: Certbot webroot + Nginx HTTPS provisioning helper.
+- `scripts/set-gofer-password.py`: Interactive no-echo Argon2id password setter allowing 8+ character personal passwords without forking Gofer or breaking automatic upstream updates.
 - `systemd/`: Hardened `systemd` service & weekly timer units.
 - `config/`: Sanitized configuration templates (no secrets committed).
 
