@@ -811,7 +811,121 @@
     }
   }
 
+  var unifiedMoreExpanded = false;
+
+  function isUnifiedPrimaryChild(child) {
+    if (!child || child.nodeType !== 1) return true;
+    if (child.id === 'ios-unified-more-toggle' || child.classList.contains('ios-unified-more-toggle')) return true;
+    if (child.hasAttribute('data-sidebar-tag-group') || child.querySelector('[data-sidebar-tag-group], [data-sidebar-tag-toggle]')) {
+      return true;
+    }
+    var link = child.matches('a[href]') ? child : child.querySelector('a[href]');
+    if (!link) return false;
+    var role = (link.getAttribute('data-folder-role') || '').toLowerCase();
+    var fid = (link.getAttribute('data-folder-id') || '').toLowerCase();
+    var href = (link.getAttribute('href') || '').toLowerCase();
+    if (role === 'inbox' || role === 'sent') return true;
+    if (fid === 'inbox' || fid === 'sent') return true;
+    if (/^\/folder\/(inbox|sent)(?:$|[/?#])/.test(href) || href === '/') return true;
+    return false;
+  }
+
+  function enhanceMobileUnifiedFolders() {
+    if (!window.matchMedia || !window.matchMedia('(max-width: 1023.98px)').matches) return;
+    var unified = document.querySelector('[data-sidebar-account="__unified__"]');
+    if (!unified) return;
+    var inner = unified.querySelector('.sidebar-account-folders-inner') || unified.querySelector('.sidebar-account-folders');
+    if (!inner) return;
+
+    var children = Array.prototype.slice.call(inner.children);
+    var secondaryCount = 0;
+    var hasActiveSecondary = false;
+    var firstSecondary = null;
+    var tagGroup = null;
+
+    for (var i = 0; i < children.length; i++) {
+      var ch = children[i];
+      if (ch.id === 'ios-unified-more-toggle') continue;
+      if (ch.hasAttribute('data-sidebar-tag-group') || ch.querySelector('[data-sidebar-tag-group], [data-sidebar-tag-toggle]')) {
+        tagGroup = ch;
+        ch.classList.remove('ios-unified-secondary-folder');
+        continue;
+      }
+      if (isUnifiedPrimaryChild(ch)) {
+        ch.classList.remove('ios-unified-secondary-folder');
+      } else {
+        ch.classList.add('ios-unified-secondary-folder');
+        secondaryCount++;
+        if (!firstSecondary) firstSecondary = ch;
+        if (ch.querySelector('[aria-current="page"], [data-active="true"], .bg-sidebar-accent')) {
+          hasActiveSecondary = true;
+        }
+      }
+    }
+
+    var toggle = document.getElementById('ios-unified-more-toggle');
+    if (secondaryCount === 0) {
+      if (toggle) toggle.remove();
+      return;
+    }
+
+    if (!toggle) {
+      toggle = document.createElement('button');
+      toggle.id = 'ios-unified-more-toggle';
+      toggle.type = 'button';
+      toggle.className = 'ios-unified-more-toggle';
+      toggle.innerHTML =
+        '<span class="ios-more-icon">' +
+          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/><path d="M8 12h8"/></svg>' +
+        '</span>' +
+        '<span class="ios-more-label">更多文件夹</span>' +
+        '<span class="ios-more-meta"></span>' +
+        '<svg class="ios-more-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+      toggle.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        unifiedMoreExpanded = !unifiedMoreExpanded;
+        inner.setAttribute('data-ios-unified-more-open', unifiedMoreExpanded ? 'true' : 'false');
+        toggle.setAttribute('aria-expanded', unifiedMoreExpanded ? 'true' : 'false');
+      });
+    }
+
+    // Keep ordering clean on mobile without redundant DOM moves:
+    // Inbox -> Sent -> More Folders Toggle -> (folded secondary items) -> Tags
+    if (firstSecondary) {
+      if (toggle.parentNode !== inner || toggle.nextSibling !== firstSecondary) {
+        inner.insertBefore(toggle, firstSecondary);
+      }
+    } else if (toggle.parentNode !== inner) {
+      if (tagGroup) inner.insertBefore(toggle, tagGroup);
+      else inner.appendChild(toggle);
+    }
+
+    for (var j = 0; j < children.length; j++) {
+      var c2 = children[j];
+      if (c2 === toggle || c2 === tagGroup || c2.classList.contains('ios-unified-secondary-folder')) continue;
+      if (isUnifiedPrimaryChild(c2) && toggle.parentNode === inner) {
+        if (toggle.compareDocumentPosition(c2) & 4) {
+          inner.insertBefore(c2, toggle);
+        }
+      }
+    }
+
+    var meta = toggle.querySelector('.ios-more-meta');
+    var nextMetaText = secondaryCount + ' 项';
+    if (meta && meta.textContent !== nextMetaText) meta.textContent = nextMetaText;
+    toggle.classList.toggle('ios-has-active-child', hasActiveSecondary);
+    var openStr = unifiedMoreExpanded ? 'true' : 'false';
+    if (inner.getAttribute('data-ios-unified-more-open') !== openStr) {
+      inner.setAttribute('data-ios-unified-more-open', openStr);
+    }
+    if (toggle.getAttribute('aria-expanded') !== openStr) {
+      toggle.setAttribute('aria-expanded', openStr);
+    }
+  }
+
   function enhanceSidebarAccounts() {
+    enhanceMobileUnifiedFolders();
     var expandedMap = loadExpandedMap();
     var accounts = document.querySelectorAll('[data-sidebar-account]:not([data-sidebar-account="__unified__"])');
     for (var i = 0; i < accounts.length; i++) {
