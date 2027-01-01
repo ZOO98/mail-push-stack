@@ -43,6 +43,7 @@ GOFER_SSE_URL = os.environ.get("GOFER_SSE_URL", "").strip()
 GOFER_SESSION_TOKEN = os.environ.get("GOFER_SESSION_TOKEN", "").strip()
 
 RUNNING = True
+_WAKE_WRITE_FD = -1
 
 # Linux inotify constants
 IN_MODIFY = 0x00000002
@@ -150,6 +151,7 @@ class SSEPresenceKeeper(threading.Thread):
         web_parsed = urllib.parse.urlparse(MAIL_WEB_URL)
         public_host = web_parsed.netloc or host
         public_proto = web_parsed.scheme or "https"
+        public_origin = f"{public_proto}://{public_host}"
 
         backoff = 2.0
         connected_logged = False
@@ -167,6 +169,10 @@ class SSEPresenceKeeper(threading.Thread):
                         "Host": public_host,
                         "X-Forwarded-Host": public_host,
                         "X-Forwarded-Proto": public_proto,
+                        "X-Forwarded-For": "127.0.0.1",
+                        "Origin": public_origin,
+                        "Referer": public_origin + "/",
+                        "Sec-Fetch-Site": "same-origin",
                         "Accept": "text/event-stream",
                         "Cache-Control": "no-cache",
                         "Cookie": f"gofer_session={self.session_token}",
@@ -213,6 +219,11 @@ class SSEPresenceKeeper(threading.Thread):
 def handle_signal(signum, frame):
     global RUNNING
     RUNNING = False
+    if _WAKE_WRITE_FD >= 0:
+        try:
+            os.write(_WAKE_WRITE_FD, b"q")
+        except OSError:
+            pass
 
 
 signal.signal(signal.SIGTERM, handle_signal)
@@ -385,7 +396,9 @@ def main():
         save_state(state)
         print(f"Initialized watermark last_id={state['last_id']}", flush=True)
 
+    global _WAKE_WRITE_FD
     wake_r, wake_w = os.pipe()
+    _WAKE_WRITE_FD = wake_w
     os.set_blocking(wake_r, False)
     os.set_blocking(wake_w, False)
 
