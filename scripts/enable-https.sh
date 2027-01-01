@@ -47,7 +47,9 @@ server {
         add_header Cache-Control "public, max-age=300";
     }
 
-    # Mobile full-width responsive reflow inside sandboxed email body iframes (desktop >640px untouched)
+    # Apple Mail / Gmail proportional fit-to-width mobile renderer inside sandboxed email body iframes
+    # NEVER destroys HTML table/td widths (prevents broken borders/spliced cards); proportionally scales
+    # fixed-width 516px-680px desktop HTML emails to fit phone width cleanly while keeping responsive & plain text 1:1.
     location ~ ^/email/[^/]+/body {
         proxy_pass http://127.0.0.1:8090;
         proxy_http_version 1.1;
@@ -60,7 +62,8 @@ server {
         proxy_buffering off;
 
         sub_filter_once on;
-        sub_filter '</body>' '<style>@media (max-width:640px){html,body{margin:0!important;padding:4px 8px!important;width:100%!important;max-width:100vw!important;box-sizing:border-box!important;font-size:15px!important;line-height:1.55!important;-webkit-text-size-adjust:100%!important;overflow-wrap:break-word!important;word-wrap:break-word!important}table,tbody,thead,tfoot,tr,td,th,div,section,article{max-width:100%!important;min-width:0!important;box-sizing:border-box!important}body>table,body>div>table,body>center>table{width:100%!important}table[width],td[width]{width:auto!important;max-width:100%!important}img{max-width:100%!important;height:auto!important}pre,code{white-space:pre-wrap!important;word-break:break-word!important;max-width:100%!important}}</style></body>';
+        sub_filter '</head>' '<style>@media (max-width:640px){html{margin:0!important;padding:0!important;-webkit-text-size-adjust:100%!important}body{margin:0!important;padding:4px 6px!important;box-sizing:border-box!important}pre{white-space:pre-wrap!important;word-break:break-word!important;max-width:100%!important}img[data-remote-src]:not([src]){max-width:100%!important;height:auto!important}}</style></head>';
+        sub_filter "parent.postMessage({type:'emailBodyReady'" "(function(){var f=function(){if(window.innerWidth>640){document.documentElement.style.zoom='';return;}var b=document.body;if(!b)return;document.documentElement.style.zoom='';var vw=window.innerWidth,cw=Math.max(b.scrollWidth||0,document.documentElement.scrollWidth||0);if(cw>vw+2&&vw>200){document.documentElement.style.zoom=Math.max(0.52,Math.min(1,(vw-4)/cw)).toFixed(4);}};f();window.addEventListener('load',f);window.addEventListener('resize',f);setTimeout(f,180);})();parent.postMessage({type:'emailBodyReady'";
     }
 
     location / {
@@ -79,7 +82,7 @@ server {
         proxy_buffering off;
 
         sub_filter_once on;
-        sub_filter '</head>' '<link rel="stylesheet" href="/ios-ui/apple-ios.css?v=20270101l"><script defer src="/ios-ui/apple-ios.js?v=20270101l"></script></head>';
+        sub_filter '</head>' '<link rel="stylesheet" href="/ios-ui/apple-ios.css?v=20270101m"><script defer src="/ios-ui/apple-ios.js?v=20270101m"></script></head>';
     }
 }
 EOF

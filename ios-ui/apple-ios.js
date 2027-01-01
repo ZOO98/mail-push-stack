@@ -676,9 +676,25 @@
     }
   }
 
+  // Hook Gofer's applyMailCardLayoutSettings so desktop card layout init/re-apply
+  // ALWAYS places the receiving mailbox pill immediately after the sender name!
+  function hookCardLayoutSettings() {
+    if (typeof window.applyMailCardLayoutSettings === 'function' && !window.applyMailCardLayoutSettings.__iosAccountHooked) {
+      var origApplyLayout = window.applyMailCardLayoutSettings;
+      var wrappedApplyLayout = function (root) {
+        var res = origApplyLayout.apply(this, arguments);
+        enhanceMailCardsIn(root || document.getElementById('mail-list-scroll') || document);
+        return res;
+      };
+      wrappedApplyLayout.__iosAccountHooked = true;
+      window.applyMailCardLayoutSettings = wrappedApplyLayout;
+    }
+  }
+
   // Apply BEFORE DOMContentLoaded so VirtualMailList measures the right root rem on first frame!
   applyDynamicViewportScale();
   patchMobileBackNavigation();
+  hookCardLayoutSettings();
   setupMobileDrawerSwipeGesture();
 
   function loadExpandedMap() {
@@ -1899,6 +1915,7 @@
   function init() {
     applyDynamicViewportScale();
     patchMobileBackNavigation();
+    hookCardLayoutSettings();
     applySavedMode();
     syncBodyClasses();
     tagSplitButtons();
@@ -1957,6 +1974,7 @@
       uiSyncNeedSidebar = false;
 
       patchMobileBackNavigation();
+      hookCardLayoutSettings();
       syncBodyClasses();
       tagSplitButtons();
       mountMobileTabBar();

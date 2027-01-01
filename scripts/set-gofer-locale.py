@@ -41,6 +41,9 @@ def main() -> int:
                     cfg["sender_display"] = args.sender_display
                     cfg["translation_button_enabled"] = "true"
                     cfg["translation_target_language"] = "auto"
+                    layout = cfg.get("mail_card_layout", "")
+                    if "header:account,from,date" in layout:
+                        cfg["mail_card_layout"] = layout.replace("header:account,from,date", "header:from,account,date")
                     con.execute(
                         "UPDATE app_settings SET value = ?, updated_at = ? WHERE user_id = ? AND key = 'ui_settings'",
                         (json.dumps(cfg, ensure_ascii=False, separators=(",", ":")), now, user_id),
