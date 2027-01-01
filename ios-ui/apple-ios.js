@@ -1,0 +1,755 @@
+/* ==========================================================================
+   Gofer Apple iOS 18 UI & High-FPS Async Preload Engine (v3)
+   1) PWA meta tags, iOS Dark/Light toggle, iOS Mobile Bottom Tab Bar
+   2) Body page-class tagging (eliminates CSS :has() invalidation overhead)
+   3) Split-button unification (.ios-split-btn)
+   4) Sidebar sub-accounts:
+      - Default COLLAPSED on load (unified folder stays expanded)
+      - Click left side -> open that account's Inbox (without expanding)
+      - Click right chevron -> expand / collapse that account's folders
+   5) VirtualMailList High-FPS Smooth Scroll & Proactive Async Preloading:
+      - Hysteresis sliding-window buffer (eliminates per-frame DOM thrashing)
+      - Eliminates forced synchronous scrollTop reflow during scroll
+      - Deferred HTMX processing with instant click-through capture guard
+      - Proactive silent background chunk preloading (zero 500ms skeleton stops!)
+      - Expanded in-memory chunk cache (chunkBuffer=10) so scrolling back up is instant
+      - Suppresses competing background table-view fetches while dragging
+   ========================================================================== */
+(function () {
+  if (window.__goferIosUiInit) return;
+  window.__goferIosUiInit = true;
+
+  var EXPANDED_STORAGE_KEY = 'gofer_ios_expanded_accounts_v1';
+  var DESKTOP_HINT_DISMISSED_KEY = 'gofer_ios_desktop_hint_dismissed_v1';
+  var rIC = window.requestIdleCallback || function (fn) { return setTimeout(fn, 48); };
+  var lastAppliedRootPx = 0;
+
+  /* ========================================================================
+     Dynamic Viewport & DPI Scale Engine (Honor Magic 6 / Flagship Mobile)
+     - Native mobile viewport (< 560px): fluid 15.5px–17.5px rem (CSS clamp)
+     - Phone trapped in Chrome "Desktop Site" (700–1023px portrait touch):
+       automatically computes exact ratio (innerWidth / physicalPhoneWidth)
+       and scales root rem so Gofer's VirtualMailList (5.25rem) & all UI
+       render at 1:1 native Apple Mail proportions without CSS zoom bugs!
+     ======================================================================== */
+  function syncVirtualListRowMetrics() {
+    var scrollEl = document.getElementById('mail-list-scroll');
+    var vml = scrollEl && scrollEl._virtualMailList;
+    if (!vml) return;
+    var rootPx = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
+    var isSmall = window.matchMedia && window.matchMedia('(max-width: 1023.98px)').matches;
+    var rowRem = vml.viewMode === 'table' ? 2.75 : (isSmall ? 5.25 : 7.0625);
+    var nextItemH = Math.round(rowRem * rootPx);
+    var nextSubH = Math.round((vml.viewMode === 'table' ? 2 : 3) * rootPx);
+    if (nextItemH > 0 && Math.abs((vml.itemHeight || 0) - nextItemH) >= 2) {
+      vml.itemHeight = nextItemH;
+      vml.subItemHeight = nextSubH;
+      if (typeof vml._rebuildOffsets === 'function') {
+        vml._offsets = null;
+        vml._rebuildOffsets();
+      }
+      if (vml.itemsContainer && typeof vml.totalHeight === 'function') {
+        vml.itemsContainer.style.height = vml.totalHeight() + 'px';
+      }
+      vml.prevFirst = null;
+      vml.prevLast = null;
+      if (typeof vml.render === 'function') vml.render();
+    }
+  }
+
+  function mountDesktopModeHint(show) {
+    var existing = document.getElementById('ios-desktop-mode-banner');
+    if (!show) {
+      if (existing) existing.remove();
+      return;
+    }
+    try {
+      if (sessionStorage.getItem(DESKTOP_HINT_DISMISSED_KEY) === '1') return;
+    } catch (e) {}
+    if (existing || !document.body) return;
+    var bar = document.createElement('div');
+    bar.id = 'ios-desktop-mode-banner';
+    bar.className = 'ios-desktop-mode-banner';
+    bar.innerHTML =
+      '<span>已为「桌面版网站」自动放大比例 · 关闭 Chrome「桌面版网站」体验更佳</span>' +
+      '<button type="button" aria-label="关闭提示">知道了</button>';
+    bar.querySelector('button').addEventListener('click', function () {
+      bar.remove();
+      try { sessionStorage.setItem(DESKTOP_HINT_DISMISSED_KEY, '1'); } catch (e) {}
+    });
+    document.body.appendChild(bar);
+  }
+
+  function applyDynamicViewportScale() {
+    var html = document.documentElement;
+    if (!html) return;
+    var vw = window.innerWidth || html.clientWidth || 0;
+    var vh = window.innerHeight || html.clientHeight || 0;
+    var isTouch =
+      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+      (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0);
+    var sw = Math.min(window.screen && window.screen.width ? window.screen.width : 0, window.screen && window.screen.height ? window.screen.height : 0);
+
+    // Detect phone browser forced into ~980px "Request Desktop Site" portrait viewport
+    var isPhoneDesktopSite =
+      isTouch &&
+      vw >= 700 &&
+      vw < 1024 &&
+      (vh > vw * 1.35 || (sw >= 320 && sw <= 480));
+
+    if (isPhoneDesktopSite) {
+      var physicalPhoneW = sw >= 320 && sw <= 480 ? sw : 412;
+      var scale = Math.max(1.5, Math.min(vw / physicalPhoneW, 2.45));
+      var targetRootPx = Math.round(16.5 * scale * 100) / 100;
+      html.classList.add('ios-phone-desktop-mode');
+      html.style.setProperty('--ios-vp-scale', scale.toFixed(3));
+      html.style.fontSize = targetRootPx + 'px';
+      if (Math.abs(targetRootPx - lastAppliedRootPx) >= 0.5) {
+        lastAppliedRootPx = targetRootPx;
+        requestAnimationFrame(syncVirtualListRowMetrics);
+      }
+      mountDesktopModeHint(true);
+    } else {
+      var wasDesktopSite = html.classList.contains('ios-phone-desktop-mode');
+      html.classList.remove('ios-phone-desktop-mode');
+      html.style.removeProperty('--ios-vp-scale');
+      html.style.removeProperty('font-size');
+      if (wasDesktopSite || lastAppliedRootPx !== 0) {
+        lastAppliedRootPx = 0;
+        requestAnimationFrame(syncVirtualListRowMetrics);
+      }
+      mountDesktopModeHint(false);
+    }
+  }
+
+  // Apply BEFORE DOMContentLoaded so VirtualMailList measures the right root rem on first frame!
+  applyDynamicViewportScale();
+
+  function loadExpandedMap() {
+    try {
+      var raw = localStorage.getItem(EXPANDED_STORAGE_KEY);
+      if (!raw) return {};
+      var parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveExpandedMap(map) {
+    try {
+      localStorage.setItem(EXPANDED_STORAGE_KEY, JSON.stringify(map));
+    } catch (e) {}
+  }
+
+  function ensureMeta(name, content) {
+    var el = document.querySelector('meta[name="' + name + '"]');
+    if (!el) {
+      el = document.createElement('meta');
+      el.setAttribute('name', name);
+      document.head.appendChild(el);
+    }
+    el.setAttribute('content', content);
+  }
+
+  function syncBodyClasses() {
+    if (!document.body) return;
+    document.body.classList.toggle('ios-login-page', !!document.querySelector('[data-login-form]'));
+    document.body.classList.toggle('ios-has-shell', !!document.getElementById('app-shell'));
+  }
+
+  function tagSplitButtons() {
+    var leftBtns = document.querySelectorAll('.btn-skeuo.rounded-r-none');
+    for (var i = 0; i < leftBtns.length; i++) {
+      var parent = leftBtns[i].parentElement;
+      if (parent && !parent.classList.contains('ios-split-btn')) {
+        parent.classList.add('ios-split-btn');
+      }
+    }
+  }
+
+  function sunSvg() {
+    return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+  }
+  function moonSvg() {
+    return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+  }
+
+  function syncThemeColor() {
+    var isDark = document.documentElement.classList.contains('dark');
+    ensureMeta('theme-color', isDark ? '#000000' : '#f2f2f7');
+    ensureMeta('apple-mobile-web-app-capable', 'yes');
+    ensureMeta('apple-mobile-web-app-status-bar-style', isDark ? 'black-translucent' : 'default');
+    ensureMeta('apple-mobile-web-app-title', 'Gofer Mail');
+    var vp = document.querySelector('meta[name="viewport"]');
+    if (vp && vp.content.indexOf('viewport-fit=cover') === -1) {
+      vp.content = vp.content + ', viewport-fit=cover';
+    }
+    var btn = document.getElementById('ios-theme-toggle-btn');
+    if (btn) {
+      btn.innerHTML = isDark ? sunSvg() + '<span>浅色</span>' : moonSvg() + '<span>深色</span>';
+      btn.setAttribute('aria-label', isDark ? '切换浅色外观' : '切换深色外观');
+    }
+  }
+
+  function toggleDarkMode() {
+    var html = document.documentElement;
+    var nextDark = !html.classList.contains('dark');
+    html.classList.toggle('dark', nextDark);
+    try {
+      localStorage.setItem('gofer_ios_dark_override', nextDark ? 'dark' : 'light');
+    } catch (e) {}
+    syncThemeColor();
+  }
+
+  function applySavedMode() {
+    try {
+      var saved = localStorage.getItem('gofer_ios_dark_override');
+      if (saved === 'dark') document.documentElement.classList.add('dark');
+      else if (saved === 'light') document.documentElement.classList.remove('dark');
+    } catch (e) {}
+    syncThemeColor();
+  }
+
+  function getActiveTab() {
+    var p = location.pathname || '/';
+    if (p.indexOf('/contacts') === 0) return 'contacts';
+    if (p.indexOf('/calendar') === 0) return 'calendar';
+    if (p.indexOf('/settings') === 0) return 'settings';
+    return 'mail';
+  }
+
+  function mountMobileTabBar() {
+    if (!document.getElementById('app-shell')) return;
+    var existing = document.getElementById('ios-mobile-tabbar');
+    var active = getActiveTab();
+    if (!existing) {
+      var nav = document.createElement('nav');
+      nav.id = 'ios-mobile-tabbar';
+      nav.className = 'ios-mobile-tabbar';
+      nav.setAttribute('aria-label', '主导航');
+      nav.innerHTML =
+        '<a href="/" data-ios-tab="mail">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2.5"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>' +
+          '<span>邮件</span>' +
+        '</a>' +
+        '<a href="/contacts" data-ios-tab="contacts">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>' +
+          '<span>联系人</span>' +
+        '</a>' +
+        '<a href="/calendar" data-ios-tab="calendar">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2.5"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>' +
+          '<span>日历</span>' +
+        '</a>' +
+        '<a href="/settings/accounts" data-ios-tab="settings">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>' +
+          '<span>设置</span>' +
+        '</a>';
+      document.body.appendChild(nav);
+      existing = nav;
+    }
+    var links = existing.querySelectorAll('a[data-ios-tab]');
+    for (var i = 0; i < links.length; i++) {
+      links[i].classList.toggle('ios-tab-active', links[i].getAttribute('data-ios-tab') === active);
+    }
+  }
+
+  function mountThemeToggle() {
+    if (document.getElementById('ios-theme-toggle-btn')) return;
+    var sidebar = document.querySelector('aside.app-drawer');
+    if (!sidebar) return;
+    var headerRow = sidebar.querySelector('div > div.flex');
+    if (!headerRow) return;
+    var btn = document.createElement('button');
+    btn.id = 'ios-theme-toggle-btn';
+    btn.type = 'button';
+    btn.className = 'ios-theme-pill';
+    btn.addEventListener('click', toggleDarkMode);
+    headerRow.appendChild(btn);
+    syncThemeColor();
+  }
+
+  /* ========================================================================
+     Sidebar Sub-Account Split Interaction (Left = Inbox, Right = Expand)
+     ======================================================================== */
+  function fallbackAccountLabel(accId) {
+    if (!accId) return '邮箱';
+    if (accId.indexOf('acc_') === 0) {
+      var body = accId.slice(4);
+      var parts = body.split('_');
+      if (parts.length >= 3) return parts[0] + '@' + parts.slice(1).join('.');
+      return body;
+    }
+    return accId;
+  }
+
+  function getInboxLink(accountEl) {
+    return (
+      accountEl.querySelector('a[data-folder-role="inbox"]') ||
+      accountEl.querySelector('.sidebar-account-folders a[href]')
+    );
+  }
+
+  function readUnreadCount(inboxLink) {
+    if (!inboxLink) return '';
+    var spans = inboxLink.querySelectorAll('span');
+    for (var i = spans.length - 1; i >= 0; i--) {
+      var t = (spans[i].textContent || '').trim();
+      if (/^\d+\+?$/.test(t) && parseInt(t, 10) > 0) return t;
+    }
+    return '';
+  }
+
+  function setAccountCollapsed(accountEl, accId, collapsed, persist) {
+    accountEl.setAttribute('data-ios-collapsed', collapsed ? 'true' : 'false');
+    accountEl.setAttribute('data-sidebar-account-collapsed', collapsed ? 'true' : 'false');
+    var toggleBtn = accountEl.querySelector(':scope > .sidebar-account-toggle');
+    if (toggleBtn) toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    if (persist) {
+      var map = loadExpandedMap();
+      if (collapsed) delete map[accId];
+      else map[accId] = true;
+      saveExpandedMap(map);
+    }
+  }
+
+  function syncActiveAccountHighlight() {
+    var accounts = document.querySelectorAll('[data-sidebar-account]:not([data-sidebar-account="__unified__"])');
+    for (var i = 0; i < accounts.length; i++) {
+      var el = accounts[i];
+      var inbox = getInboxLink(el);
+      var isInboxActive = !!(
+        inbox &&
+        (inbox.getAttribute('aria-current') === 'page' ||
+          inbox.getAttribute('data-active') === 'true' ||
+          inbox.classList.contains('bg-sidebar-accent') ||
+          (location.search && inbox.getAttribute('href') && location.pathname + location.search === inbox.getAttribute('href')))
+      );
+      el.classList.toggle('ios-account-inbox-active', isInboxActive);
+      var badge = el.querySelector('.ios-account-unread-badge');
+      var cnt = readUnreadCount(inbox);
+      if (badge) {
+        badge.textContent = cnt;
+        badge.style.display = cnt ? 'inline-flex' : 'none';
+      }
+    }
+  }
+
+  function enhanceSidebarAccounts() {
+    var expandedMap = loadExpandedMap();
+    var accounts = document.querySelectorAll('[data-sidebar-account]:not([data-sidebar-account="__unified__"])');
+    for (var i = 0; i < accounts.length; i++) {
+      var accountEl = accounts[i];
+      var accId = accountEl.getAttribute('data-sidebar-account');
+      if (!accId) continue;
+      var toggleBtn = accountEl.querySelector(':scope > .sidebar-account-toggle');
+      if (!toggleBtn) continue;
+
+      setAccountCollapsed(accountEl, accId, !expandedMap[accId], false);
+
+      var labelSpan = toggleBtn.querySelector('span.flex-1');
+      if (labelSpan) {
+        labelSpan.classList.add('ios-account-name');
+        if (!labelSpan.textContent.trim()) labelSpan.textContent = fallbackAccountLabel(accId);
+      }
+
+      if (toggleBtn.getAttribute('data-ios-split-bound') === '1') continue;
+      toggleBtn.setAttribute('data-ios-split-bound', '1');
+
+      var chevron = toggleBtn.querySelector('.sidebar-account-chevron');
+      var inboxLink = getInboxLink(accountEl);
+
+      var badge = document.createElement('span');
+      badge.className = 'ios-account-unread-badge';
+      var cnt = readUnreadCount(inboxLink);
+      badge.textContent = cnt;
+      badge.style.display = cnt ? 'inline-flex' : 'none';
+
+      var chevronWrap = document.createElement('span');
+      chevronWrap.className = 'ios-account-chevron-btn';
+      chevronWrap.setAttribute('role', 'button');
+      chevronWrap.setAttribute('tabindex', '0');
+      chevronWrap.setAttribute('aria-label', '展开或收起文件夹');
+      chevronWrap.setAttribute('title', '展开/收起子文件夹');
+
+      if (chevron) {
+        toggleBtn.insertBefore(badge, chevron);
+        toggleBtn.insertBefore(chevronWrap, chevron);
+        chevronWrap.appendChild(chevron);
+      } else {
+        toggleBtn.appendChild(badge);
+        toggleBtn.appendChild(chevronWrap);
+      }
+
+      (function (el, id, chev) {
+        chev.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            ev.stopPropagation();
+            var curCollapsed = el.getAttribute('data-ios-collapsed') !== 'false';
+            setAccountCollapsed(el, id, !curCollapsed, true);
+          }
+        });
+      })(accountEl, accId, chevronWrap);
+    }
+    syncActiveAccountHighlight();
+  }
+
+  window.addEventListener(
+    'click',
+    function (ev) {
+      var target = ev.target;
+      if (!target || !target.closest) return;
+      var toggleBtn = target.closest('.sidebar-account-toggle');
+      if (!toggleBtn) return;
+      var accountEl = toggleBtn.closest('[data-sidebar-account]');
+      if (!accountEl) return;
+      var accId = accountEl.getAttribute('data-sidebar-account');
+      if (!accId || accId === '__unified__') return;
+
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      ev.stopPropagation();
+
+      if (target.closest('.ios-account-chevron-btn, .sidebar-account-chevron')) {
+        var curCollapsed = accountEl.getAttribute('data-ios-collapsed') !== 'false';
+        setAccountCollapsed(accountEl, accId, !curCollapsed, true);
+        return;
+      }
+
+      var inbox = getInboxLink(accountEl);
+      if (inbox) {
+        inbox.click();
+        setTimeout(syncActiveAccountHighlight, 120);
+        if (window.innerWidth < 1024) {
+          var closeBackdrop = document.querySelector('[data-mobile-nav-close]');
+          if (closeBackdrop) closeBackdrop.click();
+        }
+      }
+    },
+    true
+  );
+
+  /* ========================================================================
+     High-FPS VirtualMailList Optimization & Proactive Async Preloading
+     ======================================================================== */
+  function patchVirtualMailList() {
+    var scrollEl = document.getElementById('mail-list-scroll');
+    if (!scrollEl || !scrollEl._virtualMailList) return false;
+    var vml = scrollEl._virtualMailList;
+    if (vml.__iosSmoothPatched) return true;
+    vml.__iosSmoothPatched = true;
+
+    // 1. Larger overscan & expanded in-memory chunk cache (10 chunks = ~1,000 emails cached!)
+    var TARGET_OVERSCAN = 18;
+    var HYSTERESIS_MARGIN = 6;
+    var LOOKAHEAD_ROWS = 120;
+    var INITIAL_PRELOAD_TARGET = 350;
+
+    vml.overscan = TARGET_OVERSCAN;
+    vml.chunkBuffer = 10;
+    vml.poolSlack = 10;
+    vml.loadingSkeletonMinDuration = 0; // Never artificially stall for 180ms!
+
+    var origApplyDensity = vml.applyPaneLayoutDensity ? vml.applyPaneLayoutDensity.bind(vml) : null;
+    if (origApplyDensity) {
+      vml.applyPaneLayoutDensity = function () {
+        var stacked = this.isStackedPaneLayout && this.isStackedPaneLayout();
+        var nextOverscan = stacked ? 12 : TARGET_OVERSCAN;
+        var nextChunk = stacked ? 80 : 100;
+        if (this.overscan !== nextOverscan || this.chunkSize !== nextChunk) {
+          this.overscan = nextOverscan;
+          this.chunkSize = nextChunk;
+          this.chunkBuffer = 10;
+          this.poolSlack = 10;
+        }
+      };
+    }
+
+    // Track scroll-active state cleanly (passive listener!)
+    var isScrolling = false;
+    var scrollIdleTimer = null;
+    var pendingHtmxRows = new Set();
+    var renderedStart = -1;
+    var renderedEnd = -1;
+    var preloadInFlight = false;
+    var preloadGen = 0;
+
+    function flushPendingHtmx() {
+      if (pendingHtmxRows.size === 0) return;
+      var rows = Array.from(pendingHtmxRows);
+      pendingHtmxRows.clear();
+      rIC(function () {
+        if (typeof window.htmx === 'undefined') return;
+        for (var i = 0; i < rows.length; i++) {
+          if (rows[i] && rows[i].isConnected) {
+            window.htmx.process(rows[i]);
+          }
+        }
+      });
+    }
+
+    // Capture-phase click guard: if user clicks a row before deferred htmx.process ran, process immediately!
+    if (!scrollEl.__iosClickGuard) {
+      scrollEl.__iosClickGuard = true;
+      scrollEl.addEventListener(
+        'click',
+        function (ev) {
+          var link = ev.target && ev.target.closest && ev.target.closest('.mail-list-item > a[hx-get], .thread-sub-item > a[hx-get]');
+          if (!link || typeof window.htmx === 'undefined') return;
+          if (!link['htmx-internal-data']) {
+            var rowWrap = link.closest('.mail-list-item') || link.parentElement;
+            if (rowWrap) window.htmx.process(rowWrap);
+          }
+        },
+        true
+      );
+    }
+
+    scrollEl.addEventListener(
+      'scroll',
+      function () {
+        if (!isScrolling) {
+          isScrolling = true;
+          scrollEl.classList.add('ios-scrolling');
+        }
+        clearTimeout(scrollIdleTimer);
+        scrollIdleTimer = setTimeout(function () {
+          isScrolling = false;
+          scrollEl.classList.remove('ios-scrolling');
+          flushPendingHtmx();
+          maybeSilentPreloadAhead();
+        }, 120);
+      },
+      { passive: true }
+    );
+
+    // 2. Silent Proactive Async Chunk Preloader (NO skeleton flash, NO scrollTop jump!)
+    async function silentFetchChunk(start, limit, gen) {
+      if (preloadInFlight) return false;
+      if (vml.navigationMode === 'pagination') return false;
+      if (start < 0 || start >= vml.totalCount) return false;
+      var end = Math.min(vml.totalCount - 1, start + limit - 1);
+      if (end < start) return false;
+      if (typeof vml.findGaps === 'function' && vml.findGaps(start, end).length === 0) return false;
+
+      preloadInFlight = true;
+      try {
+        var url = vml.itemsURLForView(vml.viewMode, start, end - start + 1);
+        var html = await vml.fetchHTML(url);
+        if (gen !== preloadGen) return false;
+        vml.ingestHTML(html);
+        // Smoothly grow scroll container height without jumping user's scrollTop!
+        if (vml.itemsContainer) {
+          var nextH = vml.totalHeight() + 'px';
+          if (vml.itemsContainer.style.height !== nextH) {
+            vml.itemsContainer.style.height = nextH;
+          }
+        }
+        // Only refresh rendered rows if viewport is near the newly loaded range
+        if (!isScrolling) {
+          vml.prevFirst = null;
+          vml.prevLast = null;
+          vml.render();
+        }
+        return true;
+      } catch (e) {
+        return false;
+      } finally {
+        preloadInFlight = false;
+      }
+    }
+
+    function maybeSilentPreloadAhead(visLast) {
+      if (preloadInFlight || vml.navigationMode === 'pagination') return;
+      if (!vml.hasMore && vml.effectiveCount >= vml.totalCount) return;
+      if (vml.totalCount <= vml.effectiveCount) return;
+
+      var curLast = typeof visLast === 'number'
+        ? visLast
+        : vml.positionAtOffset(Math.min(vml.totalHeight(), scrollEl.scrollTop + scrollEl.clientHeight));
+
+      // Trigger silent lookahead whenever user is within LOOKAHEAD_ROWS of frontierDown
+      // OR during initial warm-up up to INITIAL_PRELOAD_TARGET emails!
+      var needLookahead = vml.frontierDown < vml.totalCount - 1 && curLast >= vml.frontierDown - LOOKAHEAD_ROWS;
+      var needInitialWarmup = !isScrolling && vml.frontierDown + 1 < Math.min(vml.totalCount, INITIAL_PRELOAD_TARGET);
+
+      if (needLookahead || needInitialWarmup) {
+        var gen = preloadGen;
+        var nextStart = vml.frontierDown + 1;
+        silentFetchChunk(nextStart, vml.chunkSize || 100, gen).then(function (fetched) {
+          if (fetched && gen === preloadGen && !isScrolling && vml.frontierDown + 1 < Math.min(vml.totalCount, INITIAL_PRELOAD_TARGET)) {
+            setTimeout(function () { rIC(function () { maybeSilentPreloadAhead(); }); }, 140);
+          }
+        });
+      }
+    }
+
+    // Pause competing hidden table-view mirror fetches while scrolling
+    var origQueueOther = vml.queueOtherViewRows ? vml.queueOtherViewRows.bind(vml) : null;
+    if (origQueueOther) {
+      vml.queueOtherViewRows = function (p, t) {
+        if (isScrolling) return;
+        return origQueueOther(p, t);
+      };
+    }
+
+    // Reset preload generation when switching folder/resetting list
+    var origReset = vml.reset ? vml.reset.bind(vml) : null;
+    if (origReset) {
+      vml.reset = function () {
+        preloadGen++;
+        renderedStart = -1;
+        renderedEnd = -1;
+        pendingHtmxRows.clear();
+        var r = origReset.apply(this, arguments);
+        setTimeout(function () { rIC(function () { maybeSilentPreloadAhead(); }); }, 180);
+        return r;
+      };
+    }
+
+    // 3. Hysteresis Sliding-Window Render during Scroll (ZERO forced scrollTop reflow!)
+    var origRender = vml.render.bind(vml);
+    vml.render = function (opts) {
+      var scrolling = !!(opts && opts.scrolling);
+      if (!scrolling || this.effectiveCount === 0 || this.navigationMode === 'pagination') {
+        var res = origRender(opts);
+        renderedStart = typeof this.prevFirst === 'number' ? this.prevFirst : -1;
+        renderedEnd = typeof this.prevLast === 'number' ? this.prevLast : -1;
+        return res;
+      }
+
+      this.applyPaneLayoutDensity();
+      this.updateStickySearchGroup();
+
+      var i = this.container.scrollTop;
+      var a = this.container.clientHeight;
+      this._rebuildOffsets();
+
+      var visFirst = this.positionAtOffset(Math.max(0, i));
+      var maxIdx = this.windowStart + this.effectiveCount - 1;
+      var visLast = Math.min(this.positionAtOffset(Math.min(this.totalHeight(), i + a)), maxIdx);
+
+      // Proactively prefetch next chunk BEFORE hitting bottom edge!
+      if (this.frontierDown < this.totalCount - 1 && visLast >= this.frontierDown - LOOKAHEAD_ROWS) {
+        maybeSilentPreloadAhead(visLast);
+      }
+
+      // Hysteresis: if viewport is still comfortably inside already-stamped range, do ZERO DOM mutations!
+      var hasValidRange = renderedStart >= 0 && renderedEnd >= renderedStart;
+      var safeTop = renderedStart <= this.windowStart || visFirst >= renderedStart + HYSTERESIS_MARGIN;
+      var safeBot = renderedEnd >= maxIdx || visLast <= renderedEnd - HYSTERESIS_MARGIN;
+      if (hasValidRange && safeTop && safeBot) {
+        this.maybeLoadAtEdges(visFirst, visLast);
+        return;
+      }
+
+      var l = this.positionAtOffset(Math.max(0, i - this.overscan * this.itemHeight));
+      var d = Math.min(this.positionAtOffset(Math.min(this.totalHeight(), i + a + this.overscan * this.itemHeight)), maxIdx);
+
+      this.prevFirst = l;
+      this.prevLast = d;
+      renderedStart = l;
+      renderedEnd = d;
+
+      this.ensureRangeLoaded(l, d);
+      this.maybeLoadAtEdges(l, d);
+
+      var c = this.totalHeight() + 'px';
+      if (this.itemsContainer.style.height !== c) this.itemsContainer.style.height = c;
+
+      this._renderDepth = (this._renderDepth || 0) + 1;
+      var stamped;
+      try {
+        stamped = this.renderPooled(l, d);
+      } finally {
+        this._renderDepth--;
+        this._measuredDuringRender = false;
+      }
+
+      if (stamped && stamped.length) {
+        for (var f = 0; f < stamped.length; f++) {
+          if (typeof window.syncMailRowSelection === 'function') window.syncMailRowSelection(stamped[f]);
+          pendingHtmxRows.add(stamped[f]);
+        }
+      }
+      // Deliberately NO `this.container.scrollTop !== i` read here (eliminates 120ms forced reflow!)
+    };
+
+    // Kick off initial render with larger overscan + idle background preloading
+    syncVirtualListRowMetrics();
+    rIC(function () {
+      syncVirtualListRowMetrics();
+      if (vml.effectiveCount > 0) {
+        vml.prevFirst = null;
+        vml.prevLast = null;
+        vml.render();
+      }
+      setTimeout(function () { maybeSilentPreloadAhead(); }, 250);
+    });
+
+    return true;
+  }
+
+  function ensureVirtualListPatched() {
+    if (patchVirtualMailList()) return;
+    // Retry briefly if VirtualMailList initializes slightly after DOMContentLoaded
+    var attempts = 0;
+    var timer = setInterval(function () {
+      attempts++;
+      if (patchVirtualMailList() || attempts > 20) clearInterval(timer);
+    }, 150);
+  }
+
+  function init() {
+    applyDynamicViewportScale();
+    applySavedMode();
+    syncBodyClasses();
+    tagSplitButtons();
+    mountMobileTabBar();
+    mountThemeToggle();
+    enhanceSidebarAccounts();
+    ensureVirtualListPatched();
+  }
+
+  window.addEventListener('resize', applyDynamicViewportScale, { passive: true });
+  window.addEventListener('orientationchange', function () {
+    setTimeout(applyDynamicViewportScale, 80);
+  }, { passive: true });
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+
+  document.addEventListener('htmx:afterSettle', function (ev) {
+    var tgt = ev && ev.detail && ev.detail.target;
+    syncBodyClasses();
+    tagSplitButtons();
+    mountMobileTabBar();
+    mountThemeToggle();
+    syncThemeColor();
+    if (!tgt || tgt.id === 'sidebar-app-body' || tgt.id === 'main-content' || tgt.id === 'app-shell' || (tgt.querySelector && tgt.querySelector('[data-sidebar-account]'))) {
+      enhanceSidebarAccounts();
+    } else {
+      syncActiveAccountHighlight();
+    }
+    ensureVirtualListPatched();
+  });
+
+  document.addEventListener('htmx:afterSwap', function (ev) {
+    var tgt = ev && ev.detail && ev.detail.target;
+    tagSplitButtons();
+    if (!tgt || tgt.id === 'sidebar-app-body' || tgt.id === 'main-content' || tgt.id === 'app-shell' || (tgt.querySelector && tgt.querySelector('[data-sidebar-account]'))) {
+      enhanceSidebarAccounts();
+    }
+  });
+
+  window.addEventListener('popstate', function () {
+    syncBodyClasses();
+    mountMobileTabBar();
+    syncActiveAccountHighlight();
+    ensureVirtualListPatched();
+  });
+})();

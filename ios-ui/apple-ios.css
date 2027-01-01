@@ -1,0 +1,1465 @@
+/* ==========================================================================
+   Gofer Apple iOS 18 / macOS Sequoia UI Theme (v4 — Dynamic Mobile rem Scale + High-FPS)
+   Served via Nginx sub_filter for Gofer Webmail (Desktop + Mobile + PWA)
+   ========================================================================== */
+
+:root,
+html[data-theme],
+html[data-theme="minimal"],
+html[data-theme="classic"],
+html[data-theme="express"] {
+  --ios-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+    "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", "Noto Sans SC", system-ui, sans-serif;
+  --font-sans: var(--ios-font) !important;
+  --font-serif: var(--ios-font) !important;
+
+  /* Apple iOS 18 Light Palette */
+  --ios-blue: #007aff;
+  --ios-blue-hover: #0066d6;
+  --ios-blue-soft: rgba(0, 122, 255, 0.11);
+  --ios-blue-soft-hover: rgba(0, 122, 255, 0.17);
+  --ios-green: #34c759;
+  --ios-green-soft: rgba(52, 199, 89, 0.14);
+  --ios-green-text: #1d8338;
+  --ios-red: #ff3b30;
+  --ios-red-soft: rgba(255, 59, 48, 0.12);
+  --ios-orange: #ff9500;
+  --ios-amber-soft: rgba(255, 149, 0, 0.1);
+  --ios-fill: rgba(120, 120, 128, 0.11);
+  --ios-fill-secondary: rgba(120, 120, 128, 0.17);
+  --ios-separator: rgba(60, 60, 67, 0.13);
+  --ios-glass: rgba(249, 249, 251, 0.88);
+  --ios-glass-strong: rgba(255, 255, 255, 0.94);
+  --ios-sidebar-surface: #f2f2f7;
+  --ios-seg-thumb: #ffffff;
+  --ios-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.035);
+  --ios-shadow-float: 0 14px 40px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.06);
+  --ios-shadow-pill: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0.5px 1px rgba(0, 0, 0, 0.06);
+
+  /* Override Gofer Semantic Tokens */
+  --radius: 14px !important;
+  --radius-sm: 8px !important;
+  --radius-md: 11px !important;
+  --radius-lg: 16px !important;
+  --radius-xl: 20px !important;
+
+  --background: #f2f2f7 !important;
+  --foreground: #1c1c1e !important;
+  --card: #ffffff !important;
+  --card-foreground: #1c1c1e !important;
+  --popover: #ffffff !important;
+  --popover-foreground: #1c1c1e !important;
+  --primary: #007aff !important;
+  --primary-foreground: #ffffff !important;
+  --secondary: rgba(120, 120, 128, 0.11) !important;
+  --secondary-foreground: #1c1c1e !important;
+  --muted: rgba(120, 120, 128, 0.09) !important;
+  --muted-foreground: #6e6e73 !important;
+  --accent: rgba(0, 122, 255, 0.1) !important;
+  --accent-foreground: #007aff !important;
+  --destructive: #ff3b30 !important;
+  --success: #34c759 !important;
+  --border: rgba(60, 60, 67, 0.13) !important;
+  --input: rgba(60, 60, 67, 0.16) !important;
+  --ring: rgba(0, 122, 255, 0.42) !important;
+
+  --sidebar: #f2f2f7 !important;
+  --sidebar-foreground: #55555b !important;
+  --sidebar-primary: #007aff !important;
+  --sidebar-primary-foreground: #ffffff !important;
+  --sidebar-accent: rgba(0, 122, 255, 0.11) !important;
+  --sidebar-accent-foreground: #1c1c1e !important;
+  --sidebar-border: rgba(60, 60, 67, 0.11) !important;
+  --sidebar-ring: rgba(0, 122, 255, 0.42) !important;
+
+  --paper: #ffffff !important;
+  --paper-foreground: #1c1c1e !important;
+  --copper: #007aff !important;
+  --brass: #8e8e93 !important;
+  --ink: #1c1c1e !important;
+  --gofer-logo: #007aff !important;
+}
+
+/* Apple iOS 18 Dark Palette */
+html.dark,
+html[data-theme].dark,
+html[data-theme="minimal"].dark,
+html[data-theme="classic"].dark,
+html[data-theme="express"].dark {
+  --ios-blue: #0a84ff;
+  --ios-blue-hover: #409cff;
+  --ios-blue-soft: rgba(10, 132, 255, 0.2);
+  --ios-blue-soft-hover: rgba(10, 132, 255, 0.28);
+  --ios-green: #30d158;
+  --ios-green-soft: rgba(48, 209, 88, 0.18);
+  --ios-green-text: #4cd964;
+  --ios-red: #ff453a;
+  --ios-red-soft: rgba(255, 69, 58, 0.18);
+  --ios-amber-soft: rgba(255, 159, 10, 0.14);
+  --ios-fill: rgba(120, 120, 128, 0.24);
+  --ios-fill-secondary: rgba(120, 120, 128, 0.34);
+  --ios-separator: rgba(84, 84, 88, 0.52);
+  --ios-glass: rgba(28, 28, 30, 0.86);
+  --ios-glass-strong: rgba(38, 38, 42, 0.94);
+  --ios-sidebar-surface: #161618;
+  --ios-seg-thumb: #48484a;
+  --ios-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.28);
+  --ios-shadow-float: 0 20px 52px rgba(0, 0, 0, 0.55), 0 2px 10px rgba(0, 0, 0, 0.32);
+  --ios-shadow-pill: 0 1px 3px rgba(0, 0, 0, 0.45);
+
+  --background: #000000 !important;
+  --foreground: #f5f5f7 !important;
+  --card: #1c1c1e !important;
+  --card-foreground: #f5f5f7 !important;
+  --popover: #2c2c2e !important;
+  --popover-foreground: #f5f5f7 !important;
+  --primary: #0a84ff !important;
+  --primary-foreground: #ffffff !important;
+  --secondary: rgba(120, 120, 128, 0.24) !important;
+  --secondary-foreground: #f5f5f7 !important;
+  --muted: rgba(120, 120, 128, 0.2) !important;
+  --muted-foreground: rgba(235, 235, 245, 0.6) !important;
+  --accent: rgba(10, 132, 255, 0.2) !important;
+  --accent-foreground: #409cff !important;
+  --destructive: #ff453a !important;
+  --success: #30d158 !important;
+  --border: rgba(84, 84, 88, 0.48) !important;
+  --input: rgba(84, 84, 88, 0.58) !important;
+  --ring: rgba(10, 132, 255, 0.5) !important;
+
+  --sidebar: #161618 !important;
+  --sidebar-foreground: rgba(235, 235, 245, 0.68) !important;
+  --sidebar-primary: #0a84ff !important;
+  --sidebar-primary-foreground: #ffffff !important;
+  --sidebar-accent: rgba(10, 132, 255, 0.2) !important;
+  --sidebar-accent-foreground: #f5f5f7 !important;
+  --sidebar-border: rgba(84, 84, 88, 0.42) !important;
+  --sidebar-ring: rgba(10, 132, 255, 0.5) !important;
+
+  --paper: #1c1c1e !important;
+  --paper-foreground: #f5f5f7 !important;
+  --copper: #0a84ff !important;
+  --brass: rgba(235, 235, 245, 0.45) !important;
+  --ink: #f5f5f7 !important;
+}
+
+/* ==========================================================================
+   Global Typography & Base Resets
+   ========================================================================== */
+html,
+body {
+  font-family: var(--ios-font) !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body.surface-desk {
+  background: var(--background) !important;
+  color: var(--foreground) !important;
+}
+
+html[data-corners="square"] .rounded-sm { border-radius: 8px !important; }
+html[data-corners="square"] .rounded-md { border-radius: 10px !important; }
+html[data-corners="square"] .rounded-lg { border-radius: 14px !important; }
+html[data-corners="square"] .rounded-xl { border-radius: 18px !important; }
+html[data-corners="square"] ::-webkit-scrollbar-thumb { border-radius: 9999px !important; }
+
+/* Subtle Apple Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(142, 142, 147, 0.34);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(142, 142, 147, 0.58);
+}
+
+/* Headings: Crisp SF Pro Display tracking */
+h1, h2, h3, h4,
+[style*="--font-serif"],
+#mail-folder-name,
+[data-settings-title] {
+  font-family: var(--ios-font) !important;
+  letter-spacing: -0.024em !important;
+}
+
+hr.divider-etched {
+  border: 0 !important;
+  height: 1px !important;
+  background: var(--ios-separator) !important;
+  box-shadow: none !important;
+  opacity: 0.7;
+}
+
+/* ==========================================================================
+   Sidebar (macOS Sequoia / iPadOS Mail Sidebar — Zero Full-Panel Blur Lag!)
+   ========================================================================== */
+aside.app-drawer.surface-leather {
+  background: var(--ios-sidebar-surface) !important;
+  border-right: 1px solid var(--sidebar-border) !important;
+}
+
+/* Top Sync Split Capsule -> Right-aligned cluster alongside Apple Appearance Pill */
+#sidebar-sync-controls {
+  margin-left: auto !important;
+  margin-right: 6px !important;
+}
+#sidebar-sync-controls > div > div {
+  border-radius: 9999px !important;
+  border: 1px solid var(--ios-separator) !important;
+  background: var(--ios-fill) !important;
+  height: 30px !important;
+  overflow: hidden !important;
+}
+#sidebar-sync-controls button {
+  height: 28px !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  color: var(--foreground) !important;
+}
+#sidebar-sync-controls button:hover {
+  background: var(--ios-fill-secondary) !important;
+}
+
+/* iOS Segmented Control (Mail / Contacts / Calendar) */
+.sidebar-app-nav {
+  background: var(--ios-fill) !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  padding: 2.5px !important;
+  height: 34px !important;
+  box-shadow: inset 0 0.5px 1px rgba(0, 0, 0, 0.05);
+}
+.sidebar-app-nav a,
+.sidebar-app-nav button {
+  border-radius: 8px !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  color: var(--muted-foreground) !important;
+  transition: color 0.16s ease !important;
+}
+.sidebar-app-nav [data-active="true"],
+.sidebar-app-nav [aria-current="page"] {
+  background: var(--ios-seg-thumb) !important;
+  color: var(--foreground) !important;
+  font-weight: 600 !important;
+  box-shadow: var(--ios-shadow-pill) !important;
+}
+.sidebar-app-nav > span[aria-hidden="true"],
+.sidebar-app-nav .sidebar-app-nav-indicator {
+  border-radius: 8px !important;
+  background: var(--ios-seg-thumb) !important;
+  box-shadow: var(--ios-shadow-pill) !important;
+}
+
+/* Sidebar Nav Items */
+aside.app-drawer nav a,
+aside.app-drawer nav button {
+  border-radius: 10px !important;
+  transition: background-color 0.14s ease, color 0.14s ease !important;
+}
+aside.app-drawer nav a:hover,
+aside.app-drawer nav button:hover {
+  background: var(--ios-fill) !important;
+}
+aside.app-drawer [data-settings-sidebar-link][aria-current="page"],
+aside.app-drawer [data-settings-sidebar-link][data-active="true"],
+aside.app-drawer nav a[aria-current="page"],
+aside.app-drawer nav a[data-active="true"] {
+  background: var(--ios-blue-soft) !important;
+  color: var(--ios-blue) !important;
+  font-weight: 600 !important;
+}
+aside.app-drawer nav a[aria-current="page"] svg,
+aside.app-drawer [data-settings-sidebar-link][aria-current="page"] svg {
+  color: var(--ios-blue) !important;
+}
+
+/* Settings Sidebar "← 返回收件箱" soft Apple blue button */
+aside.app-drawer a[href="/"] {
+  border-radius: 11px !important;
+}
+aside.app-drawer [data-settings-sidebar] a[href="/"],
+aside.app-drawer a[href="/"][class*="border"] {
+  background: var(--ios-blue-soft) !important;
+  color: var(--ios-blue) !important;
+  border: 0 !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+aside.app-drawer [data-settings-sidebar] a[href="/"]:hover,
+aside.app-drawer a[href="/"][class*="border"]:hover {
+  background: var(--ios-blue-soft-hover) !important;
+}
+
+/* Primary CTA Buttons (Compose / Add Account / Save) */
+#sidebar-compose-btn,
+[data-sidebar-create] > button,
+.btn-skeuo {
+  background: var(--ios-blue) !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  border-radius: 11px !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 8px rgba(0, 122, 255, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+  transition: transform 0.12s ease, background-color 0.14s ease, box-shadow 0.14s ease !important;
+}
+#sidebar-compose-btn:hover,
+[data-sidebar-create] > button:hover,
+.btn-skeuo:hover {
+  background: var(--ios-blue-hover) !important;
+  box-shadow: 0 4px 12px rgba(0, 122, 255, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.2) !important;
+}
+#sidebar-compose-btn:active,
+.btn-skeuo:active {
+  transform: scale(0.985) !important;
+}
+
+/* Unified Split Button (e.g. "+ 添加账户 | ⋮") — Exact Seam Alignment! */
+.ios-split-btn {
+  display: inline-flex !important;
+  align-items: stretch !important;
+  border-radius: 11px !important;
+  overflow: hidden !important;
+  box-shadow: 0 2px 8px rgba(0, 122, 255, 0.26) !important;
+}
+html .ios-split-btn .btn-skeuo.rounded-r-none,
+html[data-corners="square"] .ios-split-btn .btn-skeuo.rounded-r-none,
+.btn-skeuo.rounded-r-none {
+  border-top-left-radius: 11px !important;
+  border-bottom-left-radius: 11px !important;
+  border-top-right-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+  box-shadow: none !important;
+  margin-right: 0 !important;
+}
+html .ios-split-btn .btn-skeuo.rounded-l-none,
+html[data-corners="square"] .ios-split-btn .btn-skeuo.rounded-l-none,
+.btn-skeuo.rounded-l-none {
+  border-top-left-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
+  border-top-right-radius: 11px !important;
+  border-bottom-right-radius: 11px !important;
+  border-left: 1px solid rgba(255, 255, 255, 0.26) !important;
+  box-shadow: none !important;
+  margin-left: 0 !important;
+}
+.ios-split-btn > .btn-skeuo:active,
+.ios-split-btn .btn-skeuo:active {
+  transform: none !important;
+}
+
+/* Account color markers -> Apple squircle */
+.account-color-marker,
+[data-account-marker] {
+  border-radius: 6px !important;
+}
+
+/* ==========================================================================
+   Sidebar Sub-Accounts: Default Collapsed + Split Left(Inbox) / Right(Expand)
+   ========================================================================== */
+[data-sidebar-account]:not([data-sidebar-account="__unified__"]) {
+  margin-bottom: 2px !important;
+  border-top: 0 !important;
+  border-bottom: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+/* Keep ONE subtle hairline separating Unified Folders from Individual Accounts */
+[data-sidebar-account="__unified__"] {
+  padding-bottom: 8px !important;
+  margin-bottom: 8px !important;
+  border-bottom: 1px solid var(--ios-separator) !important;
+}
+
+[data-sidebar-account]:not([data-sidebar-account="__unified__"]) > .sidebar-account-toggle {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 5px 5px 5px 10px !important;
+  border-radius: 10px !important;
+  cursor: pointer !important;
+  user-select: none;
+  transition: background-color 0.14s ease, color 0.14s ease !important;
+}
+
+[data-sidebar-account]:not([data-sidebar-account="__unified__"]) > .sidebar-account-toggle:hover {
+  background: var(--ios-fill) !important;
+}
+
+[data-sidebar-account].ios-account-inbox-active > .sidebar-account-toggle {
+  background: var(--ios-blue-soft) !important;
+  color: var(--ios-blue) !important;
+}
+[data-sidebar-account].ios-account-inbox-active > .sidebar-account-toggle .ios-account-name {
+  color: var(--ios-blue) !important;
+  font-weight: 600 !important;
+}
+
+.ios-account-unread-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  background: var(--ios-fill-secondary);
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  flex-shrink: 0;
+}
+[data-sidebar-account].ios-account-inbox-active .ios-account-unread-badge {
+  background: var(--ios-blue);
+  color: #ffffff;
+}
+
+.ios-account-chevron-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 26px !important;
+  height: 26px !important;
+  margin-left: 2px;
+  border-radius: 7px !important;
+  background: transparent;
+  color: var(--muted-foreground);
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.ios-account-chevron-btn:hover {
+  background: var(--ios-fill-secondary) !important;
+  color: var(--foreground) !important;
+}
+.ios-account-chevron-btn svg {
+  width: 14px !important;
+  height: 14px !important;
+  transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1) !important;
+}
+
+/* Collapsed by default (zero-FOUC) */
+[data-sidebar-account]:not([data-sidebar-account="__unified__"]):not([data-ios-collapsed="false"]) > .sidebar-account-folders {
+  display: none !important;
+}
+[data-sidebar-account]:not([data-sidebar-account="__unified__"]):not([data-ios-collapsed="false"]) .sidebar-account-chevron,
+[data-sidebar-account][data-ios-collapsed="true"] .ios-account-chevron-btn svg {
+  transform: rotate(-90deg) !important;
+}
+[data-sidebar-account][data-ios-collapsed="false"] .ios-account-chevron-btn svg,
+[data-sidebar-account][data-ios-collapsed="false"] .sidebar-account-chevron {
+  transform: rotate(0deg) !important;
+}
+[data-sidebar-account][data-ios-collapsed="false"] > .sidebar-account-folders {
+  display: block !important;
+  padding-left: 10px;
+}
+
+/* ==========================================================================
+   Mail List & Contacts List (Authentic Apple Mail Column + High-FPS Scroll)
+   ========================================================================== */
+#mail-list {
+  background: var(--card) !important;
+  border-right: 1px solid var(--ios-separator) !important;
+}
+
+.mail-list-header,
+.contacts-list-header {
+  background: var(--card) !important;
+  padding-bottom: 10px !important;
+}
+
+#mail-folder-name {
+  font-size: 22px !important;
+  font-weight: 700 !important;
+  color: var(--foreground) !important;
+}
+
+#mail-folder-count,
+#contacts-count {
+  border-radius: 9999px !important;
+  background: var(--ios-fill) !important;
+  color: var(--muted-foreground) !important;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+
+/* iOS Seamless Search Bar */
+.mail-list-search-input-wrap,
+.contacts-list-header input[type="search"],
+input[type="search"] {
+  background: var(--ios-fill) !important;
+  border: 1px solid transparent !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;
+}
+.mail-list-search-input-wrap:focus-within,
+input[type="search"]:focus {
+  background: var(--card) !important;
+  border-color: var(--ios-blue) !important;
+  box-shadow: 0 0 0 3.5px var(--ios-blue-soft) !important;
+}
+/* Blend "此文件夹 ∨" scope button seamlessly inside iOS search pill */
+.mail-search-scope-trigger {
+  background: transparent !important;
+  box-shadow: none !important;
+  border-right: 1px solid var(--ios-separator) !important;
+  border-radius: 11px 0 0 11px !important;
+  color: var(--foreground) !important;
+  font-weight: 500 !important;
+}
+.mail-search-scope-trigger:hover {
+  background: var(--ios-fill) !important;
+}
+/* Blend search (?) help trigger cleanly inside search pill */
+.mail-list-search-input-wrap button[data-slot="popover-trigger"],
+.mail-list-search-input-wrap button[aria-label*="搜索语法"],
+.mail-list-search-input-wrap button[aria-label*="帮助"] {
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--muted-foreground) !important;
+  box-shadow: none !important;
+}
+.mail-list-search-input-wrap button[data-slot="popover-trigger"]:hover {
+  color: var(--foreground) !important;
+  background: var(--ios-fill) !important;
+}
+
+/* Filter Button next to Search Bar */
+.mail-list-search-section button[aria-label*="筛选"],
+.mail-list-search-section button[data-templ-controls="mail-filters-popover"] {
+  border-radius: 11px !important;
+  border: 0 !important;
+  background: var(--ios-fill) !important;
+  color: var(--foreground) !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+.mail-list-search-section button[data-templ-controls="mail-filters-popover"]:hover {
+  background: var(--ios-fill-secondary) !important;
+}
+
+/* Mail List Toolbar & iOS Segmented View Switcher (卡片 | 表格) */
+.mail-list-toolbar,
+.contacts-list-toolbar {
+  background: transparent !important;
+  padding-top: 2px !important;
+  padding-bottom: 6px !important;
+}
+
+[data-mail-list-view-capsule] {
+  background: var(--ios-fill) !important;
+  border: 0 !important;
+  border-radius: 9px !important;
+  padding: 2px !important;
+  height: 28px !important;
+  box-shadow: none !important;
+}
+[data-mail-list-view-indicator] {
+  background: var(--ios-seg-thumb) !important;
+  border: 0 !important;
+  border-radius: 7px !important;
+  box-shadow: var(--ios-shadow-pill) !important;
+}
+[data-mail-list-view-capsule] [data-mail-list-view-divider] {
+  background: var(--ios-separator) !important;
+  opacity: 0.7;
+}
+[data-mail-list-view-capsule] button[data-mail-card-layout-dialog-open],
+[data-mail-list-view-capsule] button[data-mail-list-display-menu-button] {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: var(--muted-foreground) !important;
+}
+[data-mail-list-view-capsule] button[data-mail-card-layout-dialog-open]:hover,
+[data-mail-list-view-capsule] button[data-mail-list-display-menu-button]:hover {
+  background: var(--ios-fill-secondary) !important;
+  color: var(--foreground) !important;
+}
+
+/* Ghost Icon Buttons in Mail List Toolbar & Mail View Toolbar (NO clunky gray boxes!) */
+.mail-list-toolbar button[data-mail-selection-action],
+.mail-list-toolbar button[data-mail-sort-trigger],
+.mail-list-toolbar .mail-select-all button,
+#mail-view .mail-view-frame > div > div:first-child button[data-slot="button"] {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 9px !important;
+  color: var(--muted-foreground) !important;
+}
+.mail-list-toolbar button[data-mail-selection-action]:not(:disabled):hover,
+.mail-list-toolbar button[data-mail-sort-trigger]:hover,
+#mail-view .mail-view-frame > div > div:first-child button[data-slot="button"]:hover {
+  background: var(--ios-fill) !important;
+  color: var(--foreground) !important;
+}
+
+/* High-FPS Virtual Scroll Container Hygiene */
+#mail-list-scroll {
+  overflow-anchor: none;
+  -webkit-overflow-scrolling: touch;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+/* Isolate layout/style/paint inside every pooled virtual row wrapper */
+#mail-list-scroll [style*="translateY"] {
+  contain: layout style paint;
+}
+/* During active dragging/scrolling, suppress hover repaints & transitions completely */
+#mail-list-scroll.ios-scrolling .mail-list-card,
+#mail-list-scroll.ios-scrolling .mail-list-item {
+  pointer-events: none !important;
+  transition: none !important;
+}
+
+/* ==========================================================================
+   Mail Cards -> Authentic Apple Mail Rows (Zero Wireframe Box Clutter!)
+   ========================================================================== */
+.mail-list-item {
+  margin: 0 !important;
+  padding: 2px 8px !important;
+  height: 100% !important;
+  box-sizing: border-box !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  transition: none !important;
+}
+
+/* Override ALL Gofer theme wireframe borders (.envelope, minimal unread black border, etc.) */
+html[data-theme] .mail-list-item > a.mail-list-card,
+html[data-theme] .mail-list-item > a.mail-list-card.envelope,
+html[data-theme] .mail-list-item[data-is-read="false"] > a.mail-list-card.envelope,
+html[data-theme] .mail-list-item[data-is-read="false"]:not([data-mail-selected]) > a.mail-list-card.envelope,
+html[data-theme] .mail-list-item[data-is-read="false"]:not([data-mail-selected]) > a.mail-list-card.envelope:hover,
+.mail-list-item > a.mail-list-card {
+  position: relative !important;
+  height: 100% !important;
+  box-sizing: border-box !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+  padding: 9px 12px 9px 22px !important;
+  transition: background-color 0.1s ease !important;
+}
+
+/* Delicate Apple Inset Hairline Separator */
+.mail-list-item > a.mail-list-card::after {
+  content: "";
+  position: absolute;
+  left: 46px;
+  right: 12px;
+  bottom: -2px;
+  height: 1px;
+  background: var(--ios-separator);
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+/* Hover State */
+html[data-theme] .mail-list-item > a.mail-list-card:hover {
+  background: var(--ios-fill) !important;
+  border-color: transparent !important;
+}
+.mail-list-item > a.mail-list-card:hover::after {
+  opacity: 0;
+}
+
+/* Selected / Active Row -> Crisp Apple Blue Soft Highlight (NO harsh black outline!) */
+html[data-theme] .mail-list-item > a.mail-list-card.envelope-active,
+html[data-theme] .mail-list-item > a.mail-list-card[data-active="true"],
+html[data-theme] .mail-list-item[data-mail-selected] > a.mail-list-card,
+html[data-theme] .mail-list-item > a.mail-list-card[data-mail-selected] {
+  background: var(--ios-blue-soft) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+html.dark[data-theme] .mail-list-item > a.mail-list-card.envelope-active,
+html.dark[data-theme] .mail-list-item > a.mail-list-card[data-active="true"],
+html.dark[data-theme] .mail-list-item[data-mail-selected] > a.mail-list-card,
+html.dark[data-theme] .mail-list-item > a.mail-list-card[data-mail-selected] {
+  background: rgba(10, 132, 255, 0.24) !important;
+  border-color: rgba(10, 132, 255, 0.35) !important;
+}
+.mail-list-item > a.mail-list-card.envelope-active::after,
+.mail-list-item[data-mail-selected] > a.mail-list-card::after {
+  opacity: 0;
+}
+
+/* Iconic 8px Apple Blue Unread Dot on Left Gutter */
+.mail-list-item[data-is-read="false"] > a.mail-list-card::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 18px;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--ios-blue);
+  pointer-events: none;
+}
+
+/* Apple Typography Hierarchy inside Mail Cards */
+.mail-list-card [data-mail-card-field="from"] {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: var(--foreground) !important;
+  letter-spacing: -0.012em;
+}
+.mail-list-item[data-is-read="false"] .mail-list-card [data-mail-card-field="from"] {
+  font-weight: 700 !important;
+  color: var(--foreground) !important;
+}
+html.dark .mail-list-item[data-is-read="false"] .mail-list-card [data-mail-card-field="from"] {
+  color: #ffffff !important;
+}
+
+.mail-list-card [data-mail-card-field="date"] {
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  color: var(--muted-foreground) !important;
+}
+.mail-list-item[data-is-read="false"] .mail-list-card [data-mail-card-field="date"] {
+  color: var(--ios-blue) !important;
+  font-weight: 500 !important;
+}
+
+.mail-list-card [data-mail-card-field="to"] {
+  font-size: 11.5px !important;
+  color: var(--muted-foreground) !important;
+}
+
+.mail-list-card [data-mail-card-field="subject"] {
+  font-size: 13px !important;
+  font-weight: 400 !important;
+  color: var(--foreground) !important;
+  opacity: 0.88;
+}
+.mail-list-item[data-is-read="false"] .mail-list-card [data-mail-card-field="subject"] {
+  font-weight: 600 !important;
+  color: var(--foreground) !important;
+  opacity: 1;
+}
+html.dark .mail-list-item[data-is-read="false"] .mail-list-card [data-mail-card-field="subject"] {
+  color: #f5f5f7 !important;
+}
+
+.mail-list-card [data-mail-card-field="preview"] {
+  font-size: 12.5px !important;
+  font-weight: 400 !important;
+  color: var(--muted-foreground) !important;
+}
+
+/* Account Pill inside Mail Card */
+.mail-list-card .mail-list-card-account {
+  background: var(--ios-fill) !important;
+  border: 0 !important;
+  border-radius: 9999px !important;
+  padding: 1px 7px !important;
+  font-size: 11px !important;
+  color: var(--muted-foreground) !important;
+}
+
+/* Contacts rows */
+[data-contact-row] {
+  border-radius: 12px !important;
+  border-color: transparent !important;
+}
+[data-contact-row]:hover {
+  background: var(--ios-fill) !important;
+}
+[data-contact-row][data-selected="true"] {
+  background: var(--ios-blue-soft) !important;
+}
+
+/* ==========================================================================
+   Mail Reader / Detail Pane (Floating Apple Sheet on Desktop Canvas)
+   ========================================================================== */
+@media (min-width: 1024px) {
+  #mail-view.surface-desk {
+    background: var(--background) !important;
+    padding: 10px 12px 10px 8px !important;
+  }
+  #mail-view > .mail-view-frame,
+  #mail-view > #contacts-detail,
+  #mail-view > div[data-mail-view-empty],
+  #mail-view > div:first-child {
+    background: var(--paper) !important;
+    border-radius: 16px !important;
+    border: 1px solid var(--ios-separator) !important;
+    box-shadow: var(--ios-shadow-card) !important;
+    overflow: hidden;
+  }
+  #mail-view .surface-paper {
+    background: var(--paper) !important;
+    border-radius: 16px !important;
+  }
+}
+
+/* Mail Reader Bottom Reply Bar -> Clean Apple Tinted Action Pills */
+#mail-view button[hx-get*="reply"],
+#mail-view button[data-reply-action],
+#mail-view .border-t button[data-slot="button"] {
+  border-radius: 11px !important;
+  border: 0 !important;
+  background: var(--ios-fill) !important;
+  color: var(--foreground) !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+#mail-view .border-t button[data-slot="button"]:hover {
+  background: var(--ios-fill-secondary) !important;
+}
+#mail-view .border-t button[data-slot="button"]:first-child {
+  background: var(--ios-blue-soft) !important;
+  color: var(--ios-blue) !important;
+  font-weight: 600 !important;
+}
+#mail-view .border-t button[data-slot="button"]:first-child:hover {
+  background: var(--ios-blue-soft-hover) !important;
+}
+
+/* Email iframe rounded edge in dark mode */
+html.dark #mail-view iframe {
+  border-radius: 12px !important;
+}
+
+.resize-handle {
+  background: transparent !important;
+}
+.resize-handle:hover {
+  background: var(--ios-blue-soft) !important;
+}
+
+/* ==========================================================================
+   Settings Page (Authentic iOS Inset Grouped Settings — Zero Double Borders!)
+   ========================================================================== */
+[data-settings-page] {
+  background: var(--background) !important;
+}
+
+#settings-content {
+  max-width: 820px !important;
+}
+
+.settings-section-header h2[data-settings-title] {
+  font-size: 28px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.03em !important;
+  color: var(--foreground) !important;
+}
+.settings-section-header p {
+  font-size: 14px !important;
+  color: var(--muted-foreground) !important;
+}
+
+.settings-card {
+  background: var(--card) !important;
+  border: 1px solid var(--ios-separator) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--ios-shadow-card) !important;
+  padding: 22px 24px !important;
+}
+
+/* Avoid nested double border: keep outer wrapper clean, style inner .settings-account-card */
+[id^="account-card-"] {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+.settings-account-card {
+  background: var(--card) !important;
+  border: 1px solid var(--ios-separator) !important;
+  border-radius: 15px !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 2px 8px rgba(0, 0, 0, 0.02) !important;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease !important;
+}
+.settings-account-card:hover {
+  border-color: rgba(0, 122, 255, 0.28) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05), 0 6px 16px rgba(0, 0, 0, 0.035) !important;
+}
+
+/* Settings Secondary / Outline Action Buttons (scoped cleanly — NOT ghost icon buttons!) */
+.settings-card button.border:not(.btn-skeuo),
+.settings-account-card button.border:not(.btn-skeuo),
+.settings-account-card button[data-slot="dropdown-menu-trigger"],
+[data-slot="dialog-content"] button.border:not(.btn-skeuo) {
+  border-radius: 10px !important;
+  border: 0 !important;
+  background: var(--ios-fill) !important;
+  color: var(--foreground) !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  transition: background-color 0.14s ease !important;
+}
+.settings-card button.border:not(.btn-skeuo):hover,
+.settings-account-card button.border:not(.btn-skeuo):hover,
+.settings-account-card button[data-slot="dropdown-menu-trigger"]:hover,
+[data-slot="dialog-content"] button.border:not(.btn-skeuo):hover {
+  background: var(--ios-fill-secondary) !important;
+}
+
+/* Settings service status badges -> Clean Apple Tinted Pills */
+.settings-account-card .rounded-md.border,
+.settings-account-card .rounded.border,
+.settings-account-card [data-slot="badge"] {
+  border-radius: 8px !important;
+  border-color: transparent !important;
+}
+
+/* ==========================================================================
+   Authentic Apple iOS Toggle Switch (ZERO Overflow / Exact Pixel Math!)
+   Track: 46x28px, padding: 2px; Thumb: 24x24px; Travel: 18px (2+24+18+2 = 46!)
+   Explicitly resets Tailwind v4 `translate` property so it NEVER double-shifts!
+   ========================================================================== */
+[role="switch"],
+[data-slot="switch"],
+.gofer-switch-track {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  box-sizing: border-box !important;
+  width: 46px !important;
+  min-width: 46px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 2px !important;
+  border: 0 !important;
+  border-radius: 9999px !important;
+  background: rgba(120, 120, 128, 0.28) !important;
+  overflow: hidden !important;
+  vertical-align: middle !important;
+  box-shadow: inset 0 0.5px 1.5px rgba(0, 0, 0, 0.14) !important;
+  transition: background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+[role="switch"][aria-checked="true"],
+[role="switch"][data-checked],
+[data-slot="switch"][aria-checked="true"],
+[data-slot="switch"][data-checked] {
+  background: var(--ios-green) !important;
+  box-shadow: none !important;
+}
+
+[role="switch"] > span,
+[data-slot="switch"] > span,
+[data-slot="switch-thumb"] {
+  position: relative !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: auto !important;
+  bottom: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  flex-shrink: 0 !important;
+  display: block !important;
+  width: 24px !important;
+  height: 24px !important;
+  border-radius: 9999px !important;
+  background: #ffffff !important;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.22), 0 0.5px 1px rgba(0, 0, 0, 0.1) !important;
+  translate: none !important;
+  transform: translateX(0px) !important;
+  transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1) !important;
+}
+[role="switch"][aria-checked="true"] > span,
+[role="switch"][data-checked] > span,
+[data-slot="switch"][aria-checked="true"] > span,
+[data-slot="switch"][data-checked] > span,
+[data-slot="switch-thumb"][data-checked] {
+  translate: none !important;
+  transform: translateX(18px) !important;
+}
+
+/* ==========================================================================
+   Inputs, Selects, Modals, Dialogs & Popovers (Blur ONLY when visible/open!)
+   ========================================================================== */
+input:not([type="checkbox"]):not([type="radio"]):not([type="search"]),
+textarea,
+select,
+[data-slot="select-trigger"] {
+  border-radius: 11px !important;
+  border: 1px solid var(--ios-separator) !important;
+  background: var(--card) !important;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+}
+input:not([type="checkbox"]):not([type="radio"]):focus,
+textarea:focus,
+select:focus,
+[data-slot="select-trigger"]:focus-visible {
+  border-color: var(--ios-blue) !important;
+  box-shadow: 0 0 0 3.5px var(--ios-blue-soft) !important;
+  outline: none !important;
+}
+
+/* Dialog Backdrop — Blur ONLY when explicitly open (zero hidden GPU layers!) */
+[data-slot="dialog-overlay"][data-open] {
+  background: rgba(0, 0, 0, 0.34) !important;
+  backdrop-filter: blur(8px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(8px) saturate(140%) !important;
+}
+[data-slot="dialog-overlay"]:not([data-open]) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+/* Suppress hidden dialog-close blur layers too */
+[hidden] [data-slot="dialog-close"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+[data-slot="dialog-content"],
+[data-slot="dialog-panel"] {
+  border-radius: 22px !important;
+  border: 1px solid var(--ios-separator) !important;
+  background: var(--card) !important;
+  box-shadow: var(--ios-shadow-float) !important;
+}
+[data-slot="dialog-content"] > [data-slot="dialog-panel"] {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Dropdown Menus & Popovers — Blur ONLY when open! */
+[data-slot="dropdown-menu-content"],
+[data-slot="popover-content"],
+[data-slot="select-content"],
+[role="menu"] {
+  border-radius: 14px !important;
+  background: var(--ios-glass-strong) !important;
+  border: 1px solid var(--ios-separator) !important;
+  box-shadow: var(--ios-shadow-float) !important;
+  padding: 5px !important;
+}
+[data-slot="dropdown-menu-content"]:not([data-closed]):not([hidden]),
+[data-slot="popover-content"]:not([data-closed]):not([hidden]),
+[data-slot="select-content"]:not([data-closed]):not([hidden]) {
+  backdrop-filter: blur(18px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+}
+[data-slot="dropdown-menu-item"],
+[data-slot="select-item"],
+[role="menuitem"] {
+  border-radius: 9px !important;
+  transition: background-color 0.12s ease !important;
+}
+[data-slot="dropdown-menu-item"]:hover,
+[data-slot="select-item"]:hover,
+[role="menuitem"]:hover {
+  background: var(--ios-blue-soft) !important;
+  color: var(--ios-blue) !important;
+}
+
+/* Toast Notifications -> Apple Dynamic Island / Banner Pill */
+[role="region"][aria-label*="通知"] [role="dialog"],
+[role="region"][aria-label*="Notification"] [role="dialog"] {
+  border-radius: 16px !important;
+  background: var(--ios-glass-strong) !important;
+  backdrop-filter: blur(18px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+  border: 1px solid var(--ios-separator) !important;
+  box-shadow: var(--ios-shadow-float) !important;
+}
+
+/* ==========================================================================
+   Login Page (Authentic Apple iCloud Frosted Glass Card — NO :has()!)
+   ========================================================================== */
+body.ios-login-page {
+  background:
+    radial-gradient(900px 600px at 15% 10%, rgba(0, 122, 255, 0.12), transparent 60%),
+    radial-gradient(800px 600px at 85% 90%, rgba(88, 86, 214, 0.1), transparent 60%),
+    var(--background) !important;
+}
+html.dark body.ios-login-page {
+  background:
+    radial-gradient(900px 600px at 15% 10%, rgba(10, 132, 255, 0.2), transparent 60%),
+    radial-gradient(800px 600px at 85% 90%, rgba(94, 92, 230, 0.15), transparent 60%),
+    #000000 !important;
+}
+body.ios-login-page .min-h-screen > .w-full.max-w-sm {
+  background: var(--ios-glass-strong) !important;
+  backdrop-filter: blur(22px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
+  border: 1px solid var(--ios-separator) !important;
+  border-radius: 24px !important;
+  padding: 34px 28px 30px !important;
+  box-shadow: var(--ios-shadow-float) !important;
+}
+body.ios-login-page button[type="submit"] {
+  background: var(--ios-blue) !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  border-radius: 12px !important;
+  height: 44px !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  box-shadow: 0 4px 14px rgba(0, 122, 255, 0.28) !important;
+}
+body.ios-login-page button[type="submit"]:hover {
+  background: var(--ios-blue-hover) !important;
+}
+
+/* ==========================================================================
+   Calendar View Polish
+   ========================================================================== */
+#calendar-main {
+  background: var(--card) !important;
+}
+#calendar-main [data-calendar-event-trigger] {
+  border-radius: 7px !important;
+  font-weight: 500 !important;
+}
+
+/* ==========================================================================
+   iOS Appearance Toggle Pill
+   ========================================================================== */
+.ios-theme-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  border: 1px solid var(--ios-separator);
+  background: var(--ios-fill);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.14s ease, transform 0.1s ease;
+  flex-shrink: 0;
+}
+.ios-theme-pill:hover {
+  background: var(--ios-fill-secondary);
+}
+.ios-theme-pill:active {
+  transform: scale(0.95);
+}
+
+/* ==========================================================================
+   MOBILE iOS 18 EXPERIENCE (< 1024px)
+   100% rem-proportional scale engine (Apple HIG + Honor Magic 6 / flagship DPI)
+   Automatically stays crisp in BOTH native mobile viewport AND Chrome Desktop-Site (980px)!
+   ========================================================================== */
+.ios-mobile-tabbar {
+  display: none;
+}
+
+.ios-desktop-mode-banner {
+  display: none;
+}
+
+@media (max-width: 1023.98px) {
+  /* Prevent ANY long subject/sender from triggering Chrome shrink-to-fit zoom-out */
+  html,
+  body,
+  #app-shell,
+  #main-content,
+  #mail-list {
+    max-width: 100% !important;
+    overflow-x: clip !important;
+  }
+
+  /* Fluid root rem baseline for standard mobile viewports (JS refines for Desktop-Site 980px) */
+  html:not(.ios-phone-desktop-mode) {
+    font-size: clamp(15.5px, 4vw, 17.5px);
+  }
+
+  /* Non-intrusive dismissible banner ONLY when phone has Chrome "Desktop Site" enabled */
+  html.ios-phone-desktop-mode .ios-desktop-mode-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    position: fixed;
+    top: calc(3.75rem + env(safe-area-inset-top, 0px));
+    left: 0.75rem;
+    right: 0.75rem;
+    z-index: 60;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.75rem;
+    background: var(--ios-glass-strong);
+    backdrop-filter: blur(16px) saturate(180%);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    border: 1px solid var(--ios-separator);
+    box-shadow: var(--ios-shadow-float);
+    color: var(--foreground);
+    font-size: 0.78rem;
+    line-height: 1.35;
+  }
+  .ios-desktop-mode-banner button {
+    flex-shrink: 0;
+    border: 0;
+    background: var(--ios-fill);
+    color: var(--foreground);
+    border-radius: 9999px;
+    padding: 0.25rem 0.625rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  /* Top Navigation Bar (56dp Apple HIG standard, scaled in rem) */
+  header.mobile-topbar.surface-leather {
+    background: var(--ios-glass) !important;
+    backdrop-filter: blur(20px) saturate(185%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(185%) !important;
+    border-bottom: 1px solid var(--ios-separator) !important;
+    padding-top: env(safe-area-inset-top, 0px) !important;
+    padding-left: 0.625rem !important;
+    padding-right: 0.625rem !important;
+    min-height: calc(3.5rem + env(safe-area-inset-top, 0px)) !important;
+    box-shadow: none !important;
+  }
+
+  .mobile-topbar-button {
+    color: var(--ios-blue) !important;
+    border-radius: 0.625rem !important;
+    min-width: 2.625rem !important;
+    min-height: 2.625rem !important;
+  }
+  .mobile-topbar-button svg {
+    width: 1.375rem !important;
+    height: 1.375rem !important;
+  }
+  .mobile-topbar-button:active {
+    background: var(--ios-blue-soft) !important;
+  }
+
+  .mobile-topbar-brand span,
+  [data-mobile-topbar-title-text] {
+    color: var(--foreground) !important;
+    font-size: 1.1875rem !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.02em !important;
+  }
+  .mobile-topbar #mail-folder-count,
+  .mobile-topbar [data-mobile-topbar-count] {
+    font-size: 0.8125rem !important;
+    padding: 0.125rem 0.5rem !important;
+  }
+
+  /* Slide-out Drawer on Mobile -> iOS Frosted Sheet */
+  aside.app-drawer.surface-leather {
+    background: var(--ios-glass-strong) !important;
+    width: min(82vw, 21rem) !important;
+    border-top-right-radius: 1.375rem !important;
+    border-bottom-right-radius: 1.375rem !important;
+    box-shadow: var(--ios-shadow-float) !important;
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  aside.app-drawer.surface-leather[data-open="true"],
+  aside.app-drawer.surface-leather.translate-x-0 {
+    backdrop-filter: blur(24px) saturate(185%) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(185%) !important;
+  }
+
+  .mobile-nav-backdrop:not([hidden]) {
+    background: rgba(0, 0, 0, 0.34) !important;
+    backdrop-filter: blur(6px) !important;
+    -webkit-backdrop-filter: blur(6px) !important;
+  }
+
+  /* Mobile Settings -> Authentic iOS Inset Grouped Layout (rem-scaled) */
+  [data-settings-page] > div {
+    padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #settings-content {
+    padding: 1rem 0.875rem 2rem !important;
+  }
+  .settings-section-header {
+    padding: 0 0.25rem !important;
+    margin-bottom: 0.875rem !important;
+  }
+  .settings-section-header h2[data-settings-title] {
+    font-size: 1.625rem !important;
+  }
+  .settings-section-header p {
+    font-size: 0.875rem !important;
+  }
+  .settings-card {
+    border-radius: 1rem !important;
+    padding: 1rem !important;
+  }
+  .settings-account-card {
+    border-radius: 0.875rem !important;
+  }
+
+  /* Mobile Mail & Contacts List Padding for Bottom Tab Bar */
+  #mail-list-scroll,
+  #contacts-list-scroll,
+  #calendar-main,
+  #mail-view {
+    padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  /* Authentic Apple Mail Mobile Row Proportions (fits 8-9 lush rows per Magic 6 screen) */
+  .mail-list-item {
+    padding: 0 !important;
+  }
+  html[data-theme] .mail-list-item > a.mail-list-card,
+  .mail-list-item > a.mail-list-card {
+    border-radius: 0 !important;
+    padding: 0.625rem 1rem 0.625rem 1.625rem !important;
+    gap: 0.75rem !important;
+    overflow: hidden !important;
+  }
+  .mail-list-item > a.mail-list-card::after {
+    left: 4.5rem;
+    right: 0;
+    bottom: 0;
+  }
+  .mail-list-item[data-is-read="false"] > a.mail-list-card::before {
+    left: 0.5rem !important;
+    top: 1.15rem !important;
+    width: 0.5rem !important;
+    height: 0.5rem !important;
+  }
+
+  /* Mobile Avatar & Typography Hierarchy (100% rem-based!) */
+  .mail-list-card [data-mail-card-field="avatar"],
+  .mail-list-card .mail-list-avatar {
+    width: 2.5rem !important;
+    height: 2.5rem !important;
+    min-width: 2.5rem !important;
+    min-height: 2.5rem !important;
+  }
+  .mail-list-card [data-mail-card-field="from"] {
+    font-size: 0.96875rem !important;
+    line-height: 1.3 !important;
+  }
+  .mail-list-card [data-mail-card-field="subject"] {
+    font-size: 0.90625rem !important;
+    line-height: 1.3 !important;
+  }
+  .mail-list-card [data-mail-card-field="preview"] {
+    font-size: 0.8125rem !important;
+    line-height: 1.35 !important;
+  }
+  .mail-list-card [data-mail-card-field="date"] {
+    font-size: 0.78125rem !important;
+    line-height: 1.3 !important;
+  }
+  .mail-list-card [data-mail-card-field="to"] {
+    font-size: 0.75rem !important;
+  }
+  .mail-list-card .mail-list-card-account {
+    font-size: 0.72rem !important;
+    padding: 0.0625rem 0.45rem !important;
+  }
+  .mail-list-card [data-mail-card-field="starred"] svg,
+  .mail-list-card button[data-star-toggle] svg {
+    width: 1.1875rem !important;
+    height: 1.1875rem !important;
+  }
+
+  /* Mobile Login Card rem-scaled */
+  body.ios-login-page .min-h-screen > .w-full.max-w-sm {
+    max-width: min(92vw, 24rem) !important;
+    border-radius: 1.5rem !important;
+    padding: 2rem 1.5rem 1.75rem !important;
+  }
+  body.ios-login-page button[type="submit"] {
+    border-radius: 0.75rem !important;
+    height: 2.875rem !important;
+    font-size: 1rem !important;
+  }
+
+  /* Mobile Compose FAB lifted cleanly above iOS Bottom Tab Bar (56dp Material 3 / iOS) */
+  .mobile-compose-fab {
+    background: var(--ios-blue) !important;
+    color: #ffffff !important;
+    border-radius: 9999px !important;
+    width: 3.5rem !important;
+    height: 3.5rem !important;
+    bottom: calc(4.875rem + env(safe-area-inset-bottom, 0px)) !important;
+    right: 1.125rem !important;
+    box-shadow: 0 0.5rem 1.5rem rgba(0, 122, 255, 0.38), 0 0.125rem 0.375rem rgba(0, 0, 0, 0.14) !important;
+    border: 0 !important;
+    transition: transform 0.14s ease !important;
+  }
+  .mobile-compose-fab svg {
+    width: 1.5rem !important;
+    height: 1.5rem !important;
+  }
+  .mobile-compose-fab:active {
+    transform: scale(0.93) !important;
+  }
+
+  /* Mobile Dialogs -> Smooth iOS Rounded Modal */
+  [data-slot="dialog-content"] {
+    border-radius: 1.375rem !important;
+    max-width: calc(100vw - 1.5rem) !important;
+  }
+
+  /* Authentic iOS 18 Translucent Bottom Tab Bar (62dp standard, 100% rem-scaled) */
+  body.ios-has-shell .ios-mobile-tabbar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    align-items: center;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 38;
+    height: calc(3.875rem + env(safe-area-inset-bottom, 0px));
+    padding: 0.25rem 0.5rem calc(0.375rem + env(safe-area-inset-bottom, 0px));
+    background: var(--ios-glass);
+    backdrop-filter: blur(22px) saturate(190%);
+    -webkit-backdrop-filter: blur(22px) saturate(190%);
+    border-top: 1px solid var(--ios-separator);
+  }
+  .ios-mobile-tabbar a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.1875rem;
+    height: 3.125rem;
+    border-radius: 0.75rem;
+    color: var(--muted-foreground);
+    text-decoration: none;
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    transition: color 0.14s ease, transform 0.1s ease;
+  }
+  .ios-mobile-tabbar a:active {
+    transform: scale(0.92);
+  }
+  .ios-mobile-tabbar a.ios-tab-active {
+    color: var(--ios-blue);
+    font-weight: 600;
+  }
+  .ios-mobile-tabbar svg {
+    width: 1.5rem;
+    height: 1.5rem;
+    stroke-width: 1.9;
+  }
+
+  /* Appearance pill rem-scaled on mobile drawer */
+  .ios-theme-pill {
+    height: 2rem;
+    padding: 0 0.75rem;
+    font-size: 0.8125rem;
+  }
+}
