@@ -19,6 +19,7 @@ def main() -> int:
     parser.add_argument("--db", default=DEFAULT_DB, help=f"Gofer SQLite 数据库路径（默认：{DEFAULT_DB}）")
     parser.add_argument("--lang", default="zh-cn", help="目标语言代码（默认：zh-cn）")
     parser.add_argument("--timezone", default="Asia/Shanghai", help="时区（默认：Asia/Shanghai）")
+    parser.add_argument("--sender-display", default="both", choices=["name", "email", "both"], help="发件人显示模式（默认：both，以便列表在标题旁展示发件邮箱）")
     args = parser.parse_args()
 
     if not os.path.exists(args.db):
@@ -37,6 +38,7 @@ def main() -> int:
                     cfg = json.loads(raw) if raw else {}
                     cfg["language"] = args.lang
                     cfg["timezone"] = args.timezone
+                    cfg["sender_display"] = args.sender_display
                     cfg["translation_button_enabled"] = "true"
                     cfg["translation_target_language"] = "auto"
                     con.execute(
@@ -50,6 +52,7 @@ def main() -> int:
                     cfg = {
                         "language": args.lang,
                         "timezone": args.timezone,
+                        "sender_display": args.sender_display,
                         "translation_button_enabled": "true",
                         "translation_target_language": "auto",
                     }

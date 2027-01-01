@@ -828,6 +828,47 @@ html.dark .mail-list-item[data-is-read="false"] .mail-list-card [data-mail-card-
   color: #f5f5f7 !important;
 }
 
+/* Keep sender line clean (name only) while moving sender email right after subject */
+.mail-list-card [data-mail-card-field="from"] .mail-sender-address {
+  display: none !important;
+}
+
+.mail-list-card [data-mail-card-field="subject"].ios-subject-with-sender {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+.mail-list-card .ios-subject-text {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mail-list-card .ios-subject-sender-email {
+  flex: 0 0.35 auto;
+  max-width: 48%;
+  height: 18px;
+  line-height: 18px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--ios-fill);
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 400 !important;
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.92;
+}
+html.dark .mail-list-card .ios-subject-sender-email {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(235, 235, 245, 0.68);
+}
+
 .mail-list-card [data-mail-card-field="preview"] {
   font-size: 12.5px !important;
   font-weight: 400 !important;
@@ -1568,6 +1609,18 @@ body.ios-login-page button[type="submit"]:hover {
     font-size: 0.875rem !important;
     line-height: 1.3125rem !important;
   }
+  .mail-list-card [data-mail-card-field="subject"].ios-subject-with-sender {
+    gap: 0.34375rem !important;
+  }
+  .mail-list-card .ios-subject-sender-email {
+    flex: 0 0.35 auto !important;
+    max-width: 46% !important;
+    height: 1.125rem !important;
+    line-height: 1.125rem !important;
+    padding: 0 0.34375rem !important;
+    border-radius: 0.3125rem !important;
+    font-size: 0.72rem !important;
+  }
   .mail-list-card [data-mail-card-field="preview"] {
     font-size: 0.8125rem !important;
     line-height: 1.25rem !important;
@@ -1591,6 +1644,23 @@ body.ios-login-page button[type="submit"]:hover {
      ------------------------------------------------------------------------ */
   body.ios-reading-mail .ios-mobile-tabbar {
     display: none !important;
+  }
+
+  /* Single-surface mobile reader transition: keep #mail-list rock-steady
+     underneath so Back never causes dual-page wiping/tearing ("两个页面擦过")
+     while preserving pane-push-out animationName for mobile-nav.js */
+  html[data-pane-anim="open"] #main-content > #mail-list,
+  html[data-pane-anim="closing"] #main-content > #mail-list,
+  html[data-pane-anim="close"] #main-content > #mail-list {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+  html[data-pane-anim="open"] #main-content > [data-mail-reader] {
+    animation: pane-push-in 0.22s cubic-bezier(0.32, 0.72, 0, 1) !important;
+  }
+  html[data-pane-anim="closing"] #main-content > [data-mail-reader] {
+    animation: pane-push-out 0.18s cubic-bezier(0.32, 0.72, 0, 1) forwards !important;
   }
 
   #mail-view[data-mail-reader] {
