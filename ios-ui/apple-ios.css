@@ -497,6 +497,73 @@ html[data-corners="square"] .ios-split-btn .btn-skeuo.rounded-l-none,
   box-shadow: none !important;
 }
 
+/* One-Click "全部已读" (Mark All Read) Apple Tinted Pill Button */
+.ios-mark-all-read-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--ios-blue-soft);
+  color: var(--ios-blue);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, transform 0.1s ease, opacity 0.14s ease;
+}
+.ios-mark-all-read-btn:hover:not(:disabled) {
+  background: var(--ios-blue-soft-hover);
+}
+.ios-mark-all-read-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.ios-mark-all-read-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.ios-mark-all-read-btn.is-done {
+  background: var(--ios-green-soft);
+  color: var(--ios-green-text);
+}
+.ios-mark-all-read-btn svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+/* Compact Mobile Topbar Mark-All-Read Icon Button */
+.ios-mobile-mark-read-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: var(--ios-blue) !important;
+  border-radius: 0.625rem !important;
+  min-width: 2.5rem !important;
+  min-height: 2.5rem !important;
+  border: 0 !important;
+  background: transparent !important;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, transform 0.1s ease, color 0.14s ease;
+}
+.ios-mobile-mark-read-btn:active {
+  background: var(--ios-blue-soft) !important;
+  transform: scale(0.93);
+}
+.ios-mobile-mark-read-btn.is-done {
+  color: var(--ios-green-text) !important;
+}
+.ios-mobile-mark-read-btn svg {
+  width: 1.375rem !important;
+  height: 1.375rem !important;
+}
+
 /* iOS Seamless Search Bar */
 .mail-list-search-input-wrap,
 .contacts-list-header input[type="search"],

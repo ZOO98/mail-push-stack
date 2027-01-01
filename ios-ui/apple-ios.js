@@ -254,6 +254,200 @@
     }
   }
 
+  function checkCheckSvg() {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></svg>';
+  }
+
+  function getCurrentMailFolderId() {
+    var scrollEl = document.getElementById('mail-list-scroll');
+    if (scrollEl) {
+      var fid = scrollEl.getAttribute('data-folder-id');
+      if (fid) return fid;
+    }
+    var m = (location.pathname || '').match(/^\/folder\/([^/?#]+)/);
+    if (m && m[1]) {
+      try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; }
+    }
+    return 'inbox';
+  }
+
+  function isFolderMarkable(folderID) {
+    if (!folderID) return false;
+    var low = String(folderID).toLowerCase();
+    if (low === 'starred' || low === 'scheduled' || /^starred(-|$)/.test(low)) return false;
+    return true;
+  }
+
+  var markAllReadBusy = false;
+
+  function triggerMarkAllRead(triggerBtn) {
+    if (markAllReadBusy) return;
+    var folderID = getCurrentMailFolderId();
+    if (!isFolderMarkable(folderID)) return;
+
+    markAllReadBusy = true;
+    var allBtns = document.querySelectorAll('.ios-mark-all-read-btn, .ios-mobile-mark-read-btn');
+    for (var i = 0; i < allBtns.length; i++) {
+      allBtns[i].disabled = true;
+      allBtns[i].classList.remove('is-done');
+      var sp = allBtns[i].querySelector('span');
+      if (sp) sp.textContent = '标记中...';
+    }
+
+    fetch('/api/folders/' + encodeURIComponent(folderID) + '/mark-read', {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      credentials: 'same-origin'
+    })
+      .then(function (resp) {
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        return resp.json();
+      })
+      .then(function (data) {
+        var marked = data && typeof data.marked === 'number' ? data.marked : 0;
+
+        // 1. Optimistically clear unread styling in currently mounted rows
+        var unreadItems = document.querySelectorAll('#mail-list-scroll .mail-list-item[data-is-read="false"]');
+        for (var j = 0; j < unreadItems.length; j++) {
+          unreadItems[j].setAttribute('data-is-read', 'true');
+        }
+
+        // 2. Refresh VirtualMailList & sidebar unread badges
+        var scrollEl = document.getElementById('mail-list-scroll');
+        var vml = scrollEl && scrollEl._virtualMailList;
+        if (vml && typeof vml.refreshCurrentFolder === 'function') {
+          vml.refreshCurrentFolder({ noAnimation: true }).catch(function () {});
+        }
+        if (typeof window.refreshSidebarUnread === 'function') {
+          try { window.refreshSidebarUnread(); } catch (e) {}
+        } else {
+          fetch('/api/folders/unread', { headers: { 'HX-Request': 'true' }, credentials: 'same-origin' })
+            .then(function (r) { return r.ok ? r.text() : ''; })
+            .then(function (html) {
+              if (!html) return;
+              var tmp = document.createElement('div');
+              tmp.innerHTML = html;
+              var oob = tmp.querySelectorAll('[id]');
+              for (var k = 0; k < oob.length; k++) {
+                var target = document.getElementById(oob[k].id);
+                if (target && target.parentNode) {
+                  target.outerHTML = oob[k].outerHTML;
+                }
+              }
+              enhanceSidebarAccounts();
+            })
+            .catch(function () {});
+        }
+
+        // 3. Feedback on button + Gofer native toast if available
+        var doneText = marked > 0 ? '已全部已读 (' + marked + ')' : '暂无未读';
+        for (var b = 0; b < allBtns.length; b++) {
+          allBtns[b].classList.add('is-done');
+          var label = allBtns[b].querySelector('span');
+          if (label) label.textContent = doneText;
+        }
+        if (typeof window.showGoferToast === 'function') {
+          window.showGoferToast({
+            id: 'ios-mark-all-read',
+            title: marked > 0 ? '已将当前文件夹全部标为已读' : '当前文件夹没有未读邮件',
+            description: marked > 0 ? '共标记 ' + marked + ' 封邮件为已读，已同步至服务器' : '',
+            variant: marked > 0 ? 'success' : 'info',
+            icon: marked > 0 ? 'check' : 'info',
+            position: 'bottom-right',
+            duration: 3200,
+            dismissible: true
+          });
+        }
+        setTimeout(function () {
+          var curBtns = document.querySelectorAll('.ios-mark-all-read-btn, .ios-mobile-mark-read-btn');
+          for (var c = 0; c < curBtns.length; c++) {
+            curBtns[c].classList.remove('is-done');
+            var s = curBtns[c].querySelector('span');
+            if (s) s.textContent = '全部已读';
+          }
+          syncActiveAccountHighlight();
+        }, 2400);
+      })
+      .catch(function (err) {
+        console.warn('mark-all-read failed:', err);
+        for (var b = 0; b < allBtns.length; b++) {
+          var s = allBtns[b].querySelector('span');
+          if (s) s.textContent = '标记失败';
+        }
+        setTimeout(function () {
+          var curBtns = document.querySelectorAll('.ios-mark-all-read-btn, .ios-mobile-mark-read-btn');
+          for (var c = 0; c < curBtns.length; c++) {
+            var s = curBtns[c].querySelector('span');
+            if (s) s.textContent = '全部已读';
+          }
+        }, 2200);
+      })
+      .finally(function () {
+        markAllReadBusy = false;
+        var curBtns = document.querySelectorAll('.ios-mark-all-read-btn, .ios-mobile-mark-read-btn');
+        for (var c = 0; c < curBtns.length; c++) {
+          curBtns[c].disabled = false;
+        }
+      });
+  }
+
+  function mountMarkAllReadButton() {
+    var folderID = getCurrentMailFolderId();
+    var markable = isFolderMarkable(folderID);
+
+    // 1. Desktop Mail List Header (.mail-list-title-row right slot)
+    var titleRow = document.querySelector('#mail-list .mail-list-title-row');
+    if (titleRow) {
+      var btn = document.getElementById('ios-mark-all-read-btn');
+      if (!btn) {
+        btn = document.createElement('button');
+        btn.id = 'ios-mark-all-read-btn';
+        btn.type = 'button';
+        btn.className = 'ios-mark-all-read-btn';
+        btn.title = '一键将当前文件夹所有未读邮件标记为已读';
+        btn.innerHTML = checkCheckSvg() + '<span>全部已读</span>';
+        btn.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          triggerMarkAllRead(btn);
+        });
+        titleRow.appendChild(btn);
+      }
+      btn.style.display = markable ? 'inline-flex' : 'none';
+    }
+
+    // 2. Mobile Topbar right action area (only on Mail views)
+    var mobileHeader = document.querySelector('header.mobile-topbar');
+    if (mobileHeader) {
+      var mBtn = document.getElementById('ios-mobile-mark-read-btn');
+      var isMailPage = !!document.getElementById('mail-list-scroll');
+      if (!isMailPage || !markable) {
+        if (mBtn) mBtn.style.display = 'none';
+      } else {
+        if (!mBtn) {
+          mBtn = document.createElement('button');
+          mBtn.id = 'ios-mobile-mark-read-btn';
+          mBtn.type = 'button';
+          mBtn.className = 'ios-mobile-mark-read-btn mobile-topbar-button';
+          mBtn.setAttribute('aria-label', '一键全部已读');
+          mBtn.title = '一键全部已读';
+          mBtn.innerHTML = checkCheckSvg();
+          mBtn.addEventListener('click', function (ev) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            triggerMarkAllRead(mBtn);
+          });
+          var actionsHost =
+            mobileHeader.querySelector('[data-mobile-topbar-actions]') ||
+            mobileHeader.querySelector('.flex.items-center:last-child') ||
+            mobileHeader;
+          actionsHost.insertBefore(mBtn, actionsHost.firstChild);
+        }
+        mBtn.style.display = 'inline-flex';
+      }
+    }
+  }
+
   function mountThemeToggle() {
     if (document.getElementById('ios-theme-toggle-btn')) return;
     var sidebar = document.querySelector('aside.app-drawer');
@@ -281,6 +475,43 @@
       return body;
     }
     return accId;
+  }
+
+  function ensureAccountLabelNotEmpty(accountEl, toggleBtn, accId) {
+    if (!toggleBtn) return;
+    var labelSpan =
+      toggleBtn.querySelector('span.ios-account-name') ||
+      toggleBtn.querySelector('span.flex-1') ||
+      toggleBtn.querySelector('span.truncate');
+    if (labelSpan) {
+      labelSpan.classList.add('ios-account-name');
+      if (!labelSpan.textContent || !labelSpan.textContent.trim()) {
+        var titleAttr = toggleBtn.getAttribute('title') || accountEl.getAttribute('data-account-email') || '';
+        labelSpan.textContent = titleAttr.trim() || fallbackAccountLabel(accId);
+      }
+    }
+  }
+
+  var sidebarObserver = null;
+  var sidebarSyncQueued = false;
+
+  function observeSidebarMutations() {
+    var root = document.getElementById('sidebar-app-body') || document.querySelector('aside.app-drawer');
+    if (!root || root.__iosSidebarObserved) return;
+    root.__iosSidebarObserved = true;
+    if (sidebarObserver) {
+      try { sidebarObserver.disconnect(); } catch (e) {}
+    }
+    sidebarObserver = new MutationObserver(function () {
+      if (sidebarSyncQueued) return;
+      sidebarSyncQueued = true;
+      requestAnimationFrame(function () {
+        sidebarSyncQueued = false;
+        enhanceSidebarAccounts();
+        mountMarkAllReadButton();
+      });
+    });
+    sidebarObserver.observe(root, { childList: true, subtree: true });
   }
 
   function getInboxLink(accountEl) {
@@ -346,12 +577,7 @@
       if (!toggleBtn) continue;
 
       setAccountCollapsed(accountEl, accId, !expandedMap[accId], false);
-
-      var labelSpan = toggleBtn.querySelector('span.flex-1');
-      if (labelSpan) {
-        labelSpan.classList.add('ios-account-name');
-        if (!labelSpan.textContent.trim()) labelSpan.textContent = fallbackAccountLabel(accId);
-      }
+      ensureAccountLabelNotEmpty(accountEl, toggleBtn, accId);
 
       if (toggleBtn.getAttribute('data-ios-split-bound') === '1') continue;
       toggleBtn.setAttribute('data-ios-split-bound', '1');
@@ -708,7 +934,9 @@
     tagSplitButtons();
     mountMobileTabBar();
     mountThemeToggle();
+    mountMarkAllReadButton();
     enhanceSidebarAccounts();
+    observeSidebarMutations();
     ensureVirtualListPatched();
   }
 
@@ -729,9 +957,11 @@
     tagSplitButtons();
     mountMobileTabBar();
     mountThemeToggle();
+    mountMarkAllReadButton();
     syncThemeColor();
     if (!tgt || tgt.id === 'sidebar-app-body' || tgt.id === 'main-content' || tgt.id === 'app-shell' || (tgt.querySelector && tgt.querySelector('[data-sidebar-account]'))) {
       enhanceSidebarAccounts();
+      observeSidebarMutations();
     } else {
       syncActiveAccountHighlight();
     }
@@ -741,14 +971,17 @@
   document.addEventListener('htmx:afterSwap', function (ev) {
     var tgt = ev && ev.detail && ev.detail.target;
     tagSplitButtons();
+    mountMarkAllReadButton();
     if (!tgt || tgt.id === 'sidebar-app-body' || tgt.id === 'main-content' || tgt.id === 'app-shell' || (tgt.querySelector && tgt.querySelector('[data-sidebar-account]'))) {
       enhanceSidebarAccounts();
+      observeSidebarMutations();
     }
   });
 
   window.addEventListener('popstate', function () {
     syncBodyClasses();
     mountMobileTabBar();
+    mountMarkAllReadButton();
     syncActiveAccountHighlight();
     ensureVirtualListPatched();
   });
