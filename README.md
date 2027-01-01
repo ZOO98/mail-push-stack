@@ -1,5 +1,7 @@
 # mail-push-stack
 
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](https://github.com/the-shop/mitnc/blob/v1.1/LICENSE)
+
 面向低内存 VPS（< 1 GB 内存）的**极轻量、零 Docker 自建统一聚合邮箱与免代理手机推送栈**（全中文配置与推送）。
 
 ## 核心架构
@@ -56,4 +58,4 @@ sudo -u gofer python3 /opt/mail-push-stack/scripts/set-gofer-password.py
 
 ## 开源协议
 
-MIT
+本仓库采用正版 **[MIT + No Capture License (MITNC-1.1)](https://github.com/the-shop/mitnc)**（`SPDX-License-Identifier: LicenseRef-MITNC-1.1`，原 MIT + No Claude 协议正式升级版）—— 详见 [LICENSE](./LICENSE)。所集成的上游独立组件（Gofer、ntfy 等）各自遵循其上游原始许可协议。
