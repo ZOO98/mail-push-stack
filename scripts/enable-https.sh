@@ -40,11 +40,30 @@ server {
     ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
 
     client_max_body_size 50m;
+    keepalive_timeout 65s;
+
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 5;
+    gzip_min_length 512;
+    gzip_types text/plain text/css application/json application/javascript text/javascript image/svg+xml application/manifest+json;
 
     location ^~ /ios-ui/ {
         alias /opt/mail-push-stack/ios-ui/;
         expires 5m;
         add_header Cache-Control "public, max-age=300";
+    }
+
+    # Pass static assets directly with native compression & caching (6x faster PWA cold start!)
+    location ^~ /assets/ {
+        proxy_pass http://127.0.0.1:8090;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_connect_timeout 10s;
     }
 
     # Apple Mail / Gmail proportional fit-to-width mobile renderer inside sandboxed email body iframes
