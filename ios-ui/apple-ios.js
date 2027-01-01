@@ -123,23 +123,77 @@
   }
 
   /* ========================================================================
-     1. Zero-Double-Back Mobile Reader Navigation Engine
-     Root causes fixed:
-     (a) Gofer's setEmailBodyFrameSrc assigns iframe.src on an ALREADY
-         connected iframe (and location.replace throws SecurityError on
-         sandboxed iframes without allow-same-origin, falling back to
-         iframe.src). Chromium pushes a phantom browser history entry for
-         each connected iframe navigation -> user had to press Back TWICE!
-         Fix: briefly detach iframe, set src while disconnected, re-insert
-         the exact same node -> WHATWG initial navigation ("replace"), ZERO
-         phantom history entries!
-     (b) Fallback in mailListPopState when returning to "/" or "/folder/<id>"
-         so navigation.js never fires a redundant full-page reload + slide.
-     (c) Single-shot debounced closeMobileMailView with 200ms safety net.
+     1. Zero-Double-Slide & Zero-Double-Back Mobile Navigation Engine
+     Big-Tech Standard (Gmail Mobile Web / Chrome Android Predictive Back):
+     (a) Never fight Android Chrome / iOS Safari's native edge-swipe Back
+         animation with a second SPA CSS slide-out (pane-push-out / pane-pop-in)!
+         Override GoferMobileNav.animatePaneClose on <1024px to clear the
+         reader synchronously in 0ms (1 frame) -> ZERO "两页划过"!
+     (b) Prevent iframe.src from pushing phantom history entries by detaching
+         before setting src and re-inserting the same iframe node.
+     (c) Track the mail list's Navigation API entry key (Chrome Android 102+)
+         so tapping "←" atomically traverses straight to the list entry in
+         1 single step (fallback: debounced history.back() + safety net).
+     (d) Ensure mailListPopState always matches "/" and "/folder/<id>" so
+         navigation.js never fires a redundant full-page reload.
      ======================================================================== */
   var mobileCloseGuardUntil = 0;
+  var savedListNavKey = null;
+
+  function isMobileViewport() {
+    return !!(window.matchMedia && window.matchMedia('(max-width: 1023.98px)').matches);
+  }
+
+  function recordListNavKeyIfOnList() {
+    if (!window.navigation || !window.navigation.currentEntry) return;
+    var mv = document.getElementById('mail-view');
+    var hasOpenMail = !!(mv && mv.querySelector('.mail-view-frame'));
+    if (!hasOpenMail && !/^\/folder\/[^/]+\/[^/]+$/.test(window.location.pathname)) {
+      savedListNavKey = window.navigation.currentEntry.key || null;
+    }
+  }
+
+  function watchNavigationEntries() {
+    if (window.__iosNavKeyWatched || !window.navigation || typeof window.navigation.addEventListener !== 'function') return;
+    window.__iosNavKeyWatched = true;
+    window.navigation.addEventListener('currententrychange', function () {
+      setTimeout(recordListNavKeyIfOnList, 0);
+    });
+  }
 
   function patchMobileBackNavigation() {
+    watchNavigationEntries();
+    recordListNavKeyIfOnList();
+
+    // (a) Kill duplicate SPA slide animations on mobile so Chrome's native
+    // Predictive Back gesture is the ONLY transition the user ever sees!
+    if (window.GoferMobileNav && !window.GoferMobileNav.__iosInstantPanePatched) {
+      var origAnimClose = window.GoferMobileNav.animatePaneClose;
+      var origAnimOpen = window.GoferMobileNav.animatePaneOpen;
+
+      window.GoferMobileNav.animatePaneClose = function (clear) {
+        if (isMobileViewport()) {
+          document.documentElement.removeAttribute('data-pane-anim');
+          if (typeof clear === 'function') clear();
+          document.documentElement.removeAttribute('data-pane-anim');
+          syncBodyClasses();
+          return;
+        }
+        return origAnimClose.apply(this, arguments);
+      };
+
+      window.GoferMobileNav.animatePaneOpen = function () {
+        if (isMobileViewport()) {
+          document.documentElement.removeAttribute('data-pane-anim');
+          return;
+        }
+        return origAnimOpen.apply(this, arguments);
+      };
+
+      window.GoferMobileNav.__iosInstantPanePatched = true;
+    }
+
+    // (b) Zero-history-push email body iframe loader
     if (typeof window.setEmailBodyFrameSrc === 'function' && !window.setEmailBodyFrameSrc.__iosNoHistoryPatched) {
       var origSetBody = window.setEmailBodyFrameSrc;
       var wrappedSetBody = function (iframe, url, forceReload) {
@@ -175,8 +229,6 @@
         address.searchParams.set('body_request', attempt.id);
         var requestURL = address.toString();
 
-        // Detach -> set src -> re-insert same iframe node: creates fresh
-        // nested browsing context with historyHandling="replace" (ZERO history push!)
         var parent = iframe.parentNode;
         var next = iframe.nextSibling;
         if (parent) {
@@ -196,6 +248,7 @@
       window.setEmailBodyFrameSrc = wrappedSetBody;
     }
 
+    // (c) Resilient mailListPopState fallback (prevents navigation.js full reload)
     if (typeof window.mailListPopState === 'function' && !window.mailListPopState.__iosPopPatched) {
       var origPopState = window.mailListPopState;
       var wrappedPopState = function (href) {
@@ -225,13 +278,32 @@
       window.mailListPopState = wrappedPopState;
     }
 
+    // (d) Atomic 1-step closeMobileMailView using Navigation API or history.back()
     if (typeof window.closeMobileMailView === 'function' && !window.closeMobileMailView.__iosClosePatched) {
       var origClose = window.closeMobileMailView;
       var wrappedClose = function () {
         var now = Date.now();
         if (now < mobileCloseGuardUntil) return;
-        mobileCloseGuardUntil = now + 280;
+        mobileCloseGuardUntil = now + 260;
         closeReaderOverflowMenu();
+        if (isMobileViewport()) {
+          document.documentElement.removeAttribute('data-pane-anim');
+        }
+
+        // Prefer W3C Navigation API traverseTo(listEntry) when available on Chrome Android
+        if (savedListNavKey && window.navigation && typeof window.navigation.entries === 'function') {
+          var entries = window.navigation.entries();
+          var curIdx = window.navigation.currentEntry ? window.navigation.currentEntry.index : -1;
+          for (var i = entries.length - 1; i >= 0; i--) {
+            if (entries[i].key === savedListNavKey && i < curIdx) {
+              try {
+                window.navigation.traverseTo(savedListNavKey);
+                return;
+              } catch (e) {}
+              break;
+            }
+          }
+        }
 
         if (history.state && history.state.email && history.state.fromList) {
           var beforeHref = window.location.href;
@@ -250,7 +322,7 @@
               }
               if (typeof window.setMailViewEmpty === 'function') window.setMailViewEmpty();
             }
-          }, 220);
+          }, 180);
           return;
         }
         return origClose.apply(this, arguments);
@@ -261,48 +333,71 @@
   }
 
   /* ========================================================================
-     2. Inline Sender Email Immediately After Subject in Mail List Cards
+     2. Receiving Mailbox Pill on Line 1 Immediately After Sender Name
+        e.g. "Google  [● Gmail tsangym98]                      16:32"
+        Lets multi-account users tell at a glance WHICH of their mailboxes
+        received each email without opening it.
      ======================================================================== */
-  function extractCardSenderEmail(card) {
-    var fromEl = card.querySelector('[data-mail-card-field="from"]');
-    if (!fromEl) return '';
-    var addrEl = fromEl.querySelector('.mail-sender-address');
-    if (addrEl) {
-      var raw = (addrEl.textContent || '').trim();
-      raw = raw.replace(/^<\s*|\s*>$/g, '').trim();
-      if (raw) return raw;
+  function extractCardReceivingAccount(card) {
+    var accWrap = card.querySelector('[data-mail-card-field="account"]');
+    if (accWrap) {
+      var marker = accWrap.querySelector('.account-color-marker');
+      var markerStyle = marker ? (marker.getAttribute('style') || '') : '';
+      var labelEl = accWrap.querySelector('.truncate') || accWrap.querySelector('.mail-list-card-account') || accWrap;
+      var label = labelEl ? (labelEl.textContent || '').trim() : '';
+      if (label) {
+        return { label: label, markerStyle: markerStyle };
+      }
     }
-    var direct = (fromEl.textContent || '').trim();
-    if (direct && direct.indexOf('@') > 0 && direct.indexOf(' ') === -1) {
-      return direct;
+    // Fallback for single-account folders where Gofer omits [data-mail-card-field="account"]
+    var toEl = card.querySelector('[data-mail-card-field="to"]');
+    if (toEl) {
+      var rawTo = (toEl.textContent || '').trim();
+      rawTo = rawTo.replace(/^(收件人|发给|To)\s*[:：]?\s*/i, '').trim();
+      if (rawTo) {
+        var m = rawTo.match(/<([^>]+)>/);
+        var cleanTo = m ? m[1].trim() : rawTo;
+        if (cleanTo) return { label: cleanTo, markerStyle: '' };
+      }
     }
-    return '';
+    return null;
   }
 
   function enhanceMailCardElement(card) {
     if (!card || card.nodeType !== 1) return;
-    var subjectEl = card.querySelector('[data-mail-card-field="subject"]');
-    if (!subjectEl || subjectEl.getAttribute('data-ios-sender-enhanced') === '1') return;
-    subjectEl.setAttribute('data-ios-sender-enhanced', '1');
+    var fromEl = card.querySelector('[data-mail-card-field="from"]');
+    if (!fromEl || fromEl.getAttribute('data-ios-account-enhanced') === '1') return;
+    fromEl.setAttribute('data-ios-account-enhanced', '1');
 
-    var email = extractCardSenderEmail(card);
-    if (!email) return;
+    var info = extractCardReceivingAccount(card);
+    if (!info || !info.label) return;
 
-    var textSpan = document.createElement('span');
-    textSpan.className = 'ios-subject-text';
-    while (subjectEl.firstChild) {
-      textSpan.appendChild(subjectEl.firstChild);
+    var nameSpan = document.createElement('span');
+    nameSpan.className = 'ios-from-name';
+    while (fromEl.firstChild) {
+      nameSpan.appendChild(fromEl.firstChild);
     }
 
-    var badge = document.createElement('span');
-    badge.className = 'ios-subject-sender-email';
-    badge.title = email;
-    badge.setAttribute('aria-label', '发件邮箱 ' + email);
-    badge.textContent = email;
+    var pill = document.createElement('span');
+    pill.className = 'ios-from-account';
+    pill.title = '收件邮箱：' + info.label;
+    pill.setAttribute('aria-label', '收件邮箱 ' + info.label);
 
-    subjectEl.classList.add('ios-subject-with-sender');
-    subjectEl.appendChild(textSpan);
-    subjectEl.appendChild(badge);
+    if (info.markerStyle) {
+      var dot = document.createElement('span');
+      dot.className = 'ios-from-account-dot account-color-marker';
+      dot.setAttribute('style', info.markerStyle);
+      pill.appendChild(dot);
+    }
+
+    var lbl = document.createElement('span');
+    lbl.className = 'ios-from-account-label';
+    lbl.textContent = info.label;
+    pill.appendChild(lbl);
+
+    fromEl.classList.add('ios-from-with-account');
+    fromEl.appendChild(nameSpan);
+    fromEl.appendChild(pill);
   }
 
   function enhanceMailCardsIn(root) {
@@ -1565,6 +1660,9 @@
   });
 
   window.addEventListener('popstate', function () {
+    if (isMobileViewport()) {
+      document.documentElement.removeAttribute('data-pane-anim');
+    }
     patchMobileBackNavigation();
     syncBodyClasses();
     mountMobileTabBar();

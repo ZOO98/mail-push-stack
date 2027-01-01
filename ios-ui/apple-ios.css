@@ -828,45 +828,58 @@ html.dark .mail-list-item[data-is-read="false"] .mail-list-card [data-mail-card-
   color: #f5f5f7 !important;
 }
 
-/* Keep sender line clean (name only) while moving sender email right after subject */
-.mail-list-card [data-mail-card-field="from"] .mail-sender-address {
+/* Hide standalone account chip (now placed directly after sender name on Line 1!) */
+.mail-list-card [data-mail-card-field="account"] {
   display: none !important;
 }
 
-.mail-list-card [data-mail-card-field="subject"].ios-subject-with-sender {
+/* Line 1: Sender Name + Receiving Mailbox Pill immediately after it */
+.mail-list-card [data-mail-card-field="from"].ios-from-with-account {
   display: flex !important;
   align-items: center !important;
   gap: 6px !important;
   min-width: 0 !important;
   overflow: hidden !important;
 }
-.mail-list-card .ios-subject-text {
+.mail-list-card .ios-from-name {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.mail-list-card .ios-subject-sender-email {
-  flex: 0 0.35 auto;
-  max-width: 48%;
+.mail-list-card .ios-from-account {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0.45 auto;
+  max-width: 56%;
   height: 18px;
-  line-height: 18px;
   padding: 0 6px;
-  border-radius: 5px;
+  border-radius: 9999px;
   background: var(--ios-fill);
   color: var(--muted-foreground);
   font-size: 11px;
-  font-weight: 400 !important;
+  font-weight: 500 !important;
+  line-height: 18px;
   letter-spacing: 0;
-  white-space: nowrap;
+  overflow: hidden;
+}
+html.dark .mail-list-card .ios-from-account {
+  background: rgba(255, 255, 255, 0.09);
+  color: rgba(235, 235, 245, 0.72);
+}
+.mail-list-card .ios-from-account-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+.mail-list-card .ios-from-account-label {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  opacity: 0.92;
-}
-html.dark .mail-list-card .ios-subject-sender-email {
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(235, 235, 245, 0.68);
+  white-space: nowrap;
 }
 
 .mail-list-card [data-mail-card-field="preview"] {
@@ -1605,21 +1618,25 @@ body.ios-login-page button[type="submit"]:hover {
     font-size: 0.96875rem !important;
     line-height: 1.375rem !important;
   }
+  .mail-list-card [data-mail-card-field="from"].ios-from-with-account {
+    gap: 0.375rem !important;
+  }
+  .mail-list-card .ios-from-account {
+    flex: 0 0.45 auto !important;
+    max-width: 58% !important;
+    height: 1.125rem !important;
+    line-height: 1.125rem !important;
+    padding: 0 0.375rem !important;
+    gap: 0.25rem !important;
+    font-size: 0.72rem !important;
+  }
+  .mail-list-card .ios-from-account-dot {
+    width: 0.375rem !important;
+    height: 0.375rem !important;
+  }
   .mail-list-card [data-mail-card-field="subject"] {
     font-size: 0.875rem !important;
     line-height: 1.3125rem !important;
-  }
-  .mail-list-card [data-mail-card-field="subject"].ios-subject-with-sender {
-    gap: 0.34375rem !important;
-  }
-  .mail-list-card .ios-subject-sender-email {
-    flex: 0 0.35 auto !important;
-    max-width: 46% !important;
-    height: 1.125rem !important;
-    line-height: 1.125rem !important;
-    padding: 0 0.34375rem !important;
-    border-radius: 0.3125rem !important;
-    font-size: 0.72rem !important;
   }
   .mail-list-card [data-mail-card-field="preview"] {
     font-size: 0.8125rem !important;
@@ -1646,21 +1663,16 @@ body.ios-login-page button[type="submit"]:hover {
     display: none !important;
   }
 
-  /* Single-surface mobile reader transition: keep #mail-list rock-steady
-     underneath so Back never causes dual-page wiping/tearing ("两个页面擦过")
-     while preserving pane-push-out animationName for mobile-nav.js */
-  html[data-pane-anim="open"] #main-content > #mail-list,
-  html[data-pane-anim="closing"] #main-content > #mail-list,
-  html[data-pane-anim="close"] #main-content > #mail-list {
+  /* Zero-double-slide mobile navigation (Big-Tech Mobile Web Standard):
+     Disable ALL Gofer horizontal pane-slide animations on phones so Android
+     Chrome's native Predictive Back gesture NEVER collides with a second
+     SPA slide ("两页划过"). Reader opens/closes cleanly in 1 frame! */
+  html[data-pane-anim] #main-content > #mail-list,
+  html[data-pane-anim] #main-content > [data-mail-reader] {
     animation: none !important;
     transform: none !important;
     opacity: 1 !important;
-  }
-  html[data-pane-anim="open"] #main-content > [data-mail-reader] {
-    animation: pane-push-in 0.22s cubic-bezier(0.32, 0.72, 0, 1) !important;
-  }
-  html[data-pane-anim="closing"] #main-content > [data-mail-reader] {
-    animation: pane-push-out 0.18s cubic-bezier(0.32, 0.72, 0, 1) forwards !important;
+    box-shadow: none !important;
   }
 
   #mail-view[data-mail-reader] {
