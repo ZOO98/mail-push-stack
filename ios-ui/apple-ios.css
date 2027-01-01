@@ -1224,14 +1224,15 @@ body.ios-login-page button[type="submit"]:hover {
 
 /* ==========================================================================
    MOBILE iOS 18 EXPERIENCE (< 1024px)
-   100% rem-proportional scale engine (Apple HIG + Honor Magic 6 / flagship DPI)
-   Automatically stays crisp in BOTH native mobile viewport AND Chrome Desktop-Site (980px)!
+   Flagship Big-Tech Standard (Apple Mail / Gmail iOS / Honor Magic 6)
+   - 100% rem-proportional geometry (exact zero-clipping grid math)
+   - Clean slide-out drawer (no duplicate stacked app-nav collision)
+   - Full-canvas immersive email reader (~85% reading area, 100% phone width)
    ========================================================================== */
-.ios-mobile-tabbar {
-  display: none;
-}
-
-.ios-desktop-mode-banner {
+.ios-mobile-tabbar,
+.ios-desktop-mode-banner,
+.ios-reader-overflow-menu,
+.ios-reader-mobile-btn {
   display: none;
 }
 
@@ -1248,7 +1249,7 @@ body.ios-login-page button[type="submit"]:hover {
 
   /* Fluid root rem baseline for standard mobile viewports (JS refines for Desktop-Site 980px) */
   html:not(.ios-phone-desktop-mode) {
-    font-size: clamp(15.5px, 4vw, 17.5px);
+    font-size: clamp(15.5px, 3.95vw, 17px);
   }
 
   /* Non-intrusive dismissible banner ONLY when phone has Chrome "Desktop Site" enabled */
@@ -1285,28 +1286,30 @@ body.ios-login-page button[type="submit"]:hover {
     cursor: pointer;
   }
 
-  /* Top Navigation Bar (56dp Apple HIG standard, scaled in rem) */
+  /* ------------------------------------------------------------------------
+     1. Mobile Inbox Top Navigation Bar (54dp Apple HIG)
+     ------------------------------------------------------------------------ */
   header.mobile-topbar.surface-leather {
     background: var(--ios-glass) !important;
     backdrop-filter: blur(20px) saturate(185%) !important;
     -webkit-backdrop-filter: blur(20px) saturate(185%) !important;
     border-bottom: 1px solid var(--ios-separator) !important;
     padding-top: env(safe-area-inset-top, 0px) !important;
-    padding-left: 0.625rem !important;
-    padding-right: 0.625rem !important;
-    min-height: calc(3.5rem + env(safe-area-inset-top, 0px)) !important;
+    padding-left: 0.5rem !important;
+    padding-right: 0.5rem !important;
+    min-height: calc(3.375rem + env(safe-area-inset-top, 0px)) !important;
     box-shadow: none !important;
   }
 
   .mobile-topbar-button {
     color: var(--ios-blue) !important;
     border-radius: 0.625rem !important;
-    min-width: 2.625rem !important;
-    min-height: 2.625rem !important;
+    min-width: 2.375rem !important;
+    min-height: 2.375rem !important;
   }
   .mobile-topbar-button svg {
-    width: 1.375rem !important;
-    height: 1.375rem !important;
+    width: 1.3125rem !important;
+    height: 1.3125rem !important;
   }
   .mobile-topbar-button:active {
     background: var(--ios-blue-soft) !important;
@@ -1315,20 +1318,22 @@ body.ios-login-page button[type="submit"]:hover {
   .mobile-topbar-brand span,
   [data-mobile-topbar-title-text] {
     color: var(--foreground) !important;
-    font-size: 1.1875rem !important;
+    font-size: 1.125rem !important;
     font-weight: 700 !important;
     letter-spacing: -0.02em !important;
   }
   .mobile-topbar #mail-folder-count,
-  .mobile-topbar [data-mobile-topbar-count] {
+  .mobile-topbar [data-mobile-topbar-title-count] {
     font-size: 0.8125rem !important;
-    padding: 0.125rem 0.5rem !important;
+    padding: 0.1rem 0.45rem !important;
   }
 
-  /* Slide-out Drawer on Mobile -> iOS Frosted Sheet */
+  /* ------------------------------------------------------------------------
+     2. Mobile Slide-Out Drawer (ZERO App-Nav Collision + Lush rem Sizing!)
+     ------------------------------------------------------------------------ */
   aside.app-drawer.surface-leather {
     background: var(--ios-glass-strong) !important;
-    width: min(82vw, 21rem) !important;
+    width: min(82vw, 20.5rem) !important;
     border-top-right-radius: 1.375rem !important;
     border-bottom-right-radius: 1.375rem !important;
     box-shadow: var(--ios-shadow-float) !important;
@@ -1340,13 +1345,67 @@ body.ios-login-page button[type="submit"]:hover {
     -webkit-backdrop-filter: blur(24px) saturate(185%) !important;
   }
 
+  /* Hide duplicate Mail/Contacts/Calendar switcher in drawer on mobile
+     (Bottom iOS Tab Bar ALREADY provides instant 1-tap switching!) */
+  aside.app-drawer .sidebar-app-nav,
+  aside.app-drawer [data-sidebar-app-nav] {
+    display: none !important;
+  }
+
+  /* Clean mobile drawer top sync capsule + appearance pill */
+  aside.app-drawer #sidebar-sync-controls {
+    margin-left: auto !important;
+    margin-right: 0.375rem !important;
+  }
+  aside.app-drawer #sidebar-sync-controls > div > div {
+    height: 2rem !important;
+    display: inline-flex !important;
+    align-items: center !important;
+  }
+  aside.app-drawer #sidebar-sync-controls button {
+    height: 1.875rem !important;
+    min-width: 1.875rem !important;
+    padding: 0 0.375rem !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  aside.app-drawer .ios-theme-pill {
+    height: 2rem !important;
+    padding: 0 0.7rem !important;
+    font-size: 0.8125rem !important;
+  }
+
+  /* Clean mobile drawer account rows & readable rem unread badges */
+  aside.app-drawer [data-sidebar-account]:not([data-sidebar-account="__unified__"]) > .sidebar-account-toggle {
+    padding: 0.5rem 0.5rem 0.5rem 0.625rem !important;
+    gap: 0.5625rem !important;
+    font-size: 0.9375rem !important;
+  }
+  aside.app-drawer .ios-account-unread-badge {
+    min-width: 1.5rem !important;
+    height: 1.3125rem !important;
+    padding: 0 0.4375rem !important;
+    font-size: 0.75rem !important;
+  }
+  aside.app-drawer .ios-account-chevron-btn {
+    width: 1.75rem !important;
+    height: 1.75rem !important;
+  }
+  aside.app-drawer .ios-account-chevron-btn svg {
+    width: 1rem !important;
+    height: 1rem !important;
+  }
+
   .mobile-nav-backdrop:not([hidden]) {
     background: rgba(0, 0, 0, 0.34) !important;
     backdrop-filter: blur(6px) !important;
     -webkit-backdrop-filter: blur(6px) !important;
   }
 
-  /* Mobile Settings -> Authentic iOS Inset Grouped Layout (rem-scaled) */
+  /* ------------------------------------------------------------------------
+     3. Mobile Settings -> Authentic iOS Inset Grouped Layout
+     ------------------------------------------------------------------------ */
   [data-settings-page] > div {
     padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px)) !important;
   }
@@ -1371,72 +1430,361 @@ body.ios-login-page button[type="submit"]:hover {
     border-radius: 0.875rem !important;
   }
 
-  /* Mobile Mail & Contacts List Padding for Bottom Tab Bar */
+  /* ------------------------------------------------------------------------
+     4. Mobile Mail List Cards — Exact Zero-Clipping 3-Row Apple Mail Grid!
+     Row height = 5.5rem (synced in JS VirtualMailList):
+       padding top/bot: 0.5625 + 0.5625 = 1.125rem
+       3 grid rows:     1.375 + 1.3125 + 1.25 = 3.9375rem
+       2 row-gaps:      0.15625 * 2 = 0.3125rem
+       Total = 5.375rem <= 5.5rem -> ZERO preview line clipping ever!
+     ------------------------------------------------------------------------ */
   #mail-list-scroll,
   #contacts-list-scroll,
-  #calendar-main,
-  #mail-view {
+  #calendar-main {
     padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)) !important;
   }
 
-  /* Authentic Apple Mail Mobile Row Proportions (fits 8-9 lush rows per Magic 6 screen) */
+  #mail-list[data-mail-list-view] .mail-list-item,
   .mail-list-item {
+    height: 5.5rem !important;
+    min-height: 5.5rem !important;
+    max-height: 5.5rem !important;
     padding: 0 !important;
+    border-bottom: 0 !important;
   }
+
+  html[data-theme] #mail-list[data-mail-list-view] .mail-list-item > a.mail-list-card,
   html[data-theme] .mail-list-item > a.mail-list-card,
   .mail-list-item > a.mail-list-card {
+    grid-template-columns: 2.5rem minmax(0, 1fr) auto auto !important;
+    grid-template-rows: 1.375rem 1.3125rem 1.25rem !important;
+    column-gap: 0.6875rem !important;
+    row-gap: 0.15625rem !important;
+    align-items: center !important;
     border-radius: 0 !important;
-    padding: 0.625rem 1rem 0.625rem 1.625rem !important;
-    gap: 0.75rem !important;
+    padding: 0.5625rem 0.875rem 0.5625rem 1.375rem !important;
     overflow: hidden !important;
   }
+
   .mail-list-item > a.mail-list-card::after {
-    left: 4.5rem;
+    left: 4.5625rem;
     right: 0;
     bottom: 0;
   }
+
   .mail-list-item[data-is-read="false"] > a.mail-list-card::before {
-    left: 0.5rem !important;
-    top: 1.15rem !important;
-    width: 0.5rem !important;
-    height: 0.5rem !important;
+    left: 0.4375rem !important;
+    top: 1.5625rem !important;
+    width: 0.4375rem !important;
+    height: 0.4375rem !important;
   }
 
-  /* Mobile Avatar & Typography Hierarchy (100% rem-based!) */
-  .mail-list-card [data-mail-card-field="avatar"],
-  .mail-list-card .mail-list-avatar {
+  /* Avatar aligned cleanly inside left 2.5rem track, never touching screen edge */
+  #mail-list[data-mail-list-view] .mail-list-card [data-mail-card-field="avatar"] {
+    align-self: center !important;
+    margin-top: 0 !important;
+  }
+  #mail-list[data-mail-list-view] .mail-list-card [data-mail-card-field="avatar"] > *,
+  .mail-list-card [data-mail-card-field="avatar"] > * {
     width: 2.5rem !important;
     height: 2.5rem !important;
     min-width: 2.5rem !important;
     min-height: 2.5rem !important;
   }
+
+  /* Crisp 3-Line Typography Hierarchy */
   .mail-list-card [data-mail-card-field="from"] {
     font-size: 0.96875rem !important;
-    line-height: 1.3 !important;
+    line-height: 1.375rem !important;
   }
   .mail-list-card [data-mail-card-field="subject"] {
-    font-size: 0.90625rem !important;
-    line-height: 1.3 !important;
+    font-size: 0.875rem !important;
+    line-height: 1.3125rem !important;
   }
   .mail-list-card [data-mail-card-field="preview"] {
     font-size: 0.8125rem !important;
-    line-height: 1.35 !important;
+    line-height: 1.25rem !important;
   }
   .mail-list-card [data-mail-card-field="date"] {
     font-size: 0.78125rem !important;
-    line-height: 1.3 !important;
-  }
-  .mail-list-card [data-mail-card-field="to"] {
-    font-size: 0.75rem !important;
-  }
-  .mail-list-card .mail-list-card-account {
-    font-size: 0.72rem !important;
-    padding: 0.0625rem 0.45rem !important;
+    line-height: 1.375rem !important;
   }
   .mail-list-card [data-mail-card-field="starred"] svg,
   .mail-list-card button[data-star-toggle] svg {
-    width: 1.1875rem !important;
-    height: 1.1875rem !important;
+    width: 1.125rem !important;
+    height: 1.125rem !important;
+  }
+
+  /* ------------------------------------------------------------------------
+     5. FULL-HEIGHT IMMERSIVE MOBILE EMAIL READER (Apple Mail / Gmail iOS)
+     - Hides bottom 4-tab bar + bottom Reply bar (+140px reading height!)
+     - Consolidates all actions into ONE slim 48px top bar + "⋯" popover menu
+     - Compresses Subject + Sender + Recipient + Date into ~68px header
+     - Expands email iframe to fill 100% width and ~84% screen height!
+     ------------------------------------------------------------------------ */
+  body.ios-reading-mail .ios-mobile-tabbar {
+    display: none !important;
+  }
+
+  #mail-view[data-mail-reader] {
+    padding: 0 !important;
+    background: var(--paper) !important;
+  }
+
+  #mail-view[data-mail-reader] > .mail-view-frame,
+  #mail-view[data-mail-reader] .surface-paper {
+    border-radius: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  /* Slim 48px Sticky Top Bar with Consolidated Actions */
+  #mail-view[data-mail-reader] .mail-view-toolbar {
+    min-height: calc(3rem + env(safe-area-inset-top, 0px)) !important;
+    height: auto !important;
+    padding: env(safe-area-inset-top, 0px) 0.375rem 0 !important;
+    background: var(--ios-glass) !important;
+    backdrop-filter: blur(20px) saturate(185%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(185%) !important;
+    border-bottom: 1px solid var(--ios-separator) !important;
+    gap: 0.125rem !important;
+  }
+
+  #mail-view[data-mail-reader] .mail-view-actions {
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    gap: 0.125rem !important;
+  }
+
+  /* Hide secondary toolbar items on mobile (now cleanly inside "⋯" overflow menu!) */
+  #mail-view[data-mail-reader] .mail-view-actions .ios-mobile-folded-action {
+    display: none !important;
+  }
+
+  #mail-view[data-mail-reader] .mail-view-toolbar button,
+  #mail-view[data-mail-reader] .ios-reader-mobile-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 2.375rem !important;
+    min-width: 2.375rem !important;
+    height: 2.375rem !important;
+    border-radius: 0.625rem !important;
+    color: var(--foreground) !important;
+    background: transparent !important;
+    border: 0 !important;
+    padding: 0 !important;
+    cursor: pointer;
+    flex-shrink: 0 !important;
+  }
+  #mail-view[data-mail-reader] .mail-view-toolbar .mobile-back-button,
+  #mail-view[data-mail-reader] .ios-reader-reply-btn {
+    color: var(--ios-blue) !important;
+  }
+  #mail-view[data-mail-reader] .mail-view-toolbar button:active,
+  #mail-view[data-mail-reader] .ios-reader-mobile-btn:active {
+    background: var(--ios-fill) !important;
+  }
+  #mail-view[data-mail-reader] .mail-view-toolbar button svg,
+  #mail-view[data-mail-reader] .ios-reader-mobile-btn svg {
+    width: 1.25rem !important;
+    height: 1.25rem !important;
+  }
+
+  /* Reparented Translate & Remote-Image Controls inside Slim Top Bar */
+  #mail-view[data-mail-reader] .mail-view-actions [data-translate-email-icon-shell] {
+    display: inline-flex !important;
+    align-items: center !important;
+    height: 2.125rem !important;
+    border-radius: 0.625rem !important;
+    background: var(--ios-fill) !important;
+    border: 0 !important;
+    overflow: hidden !important;
+    margin: 0 0.125rem !important;
+  }
+  #mail-view[data-mail-reader] .mail-view-actions [data-translate-email-icon-shell] > button[data-translate-email] {
+    width: 2rem !important;
+    min-width: 2rem !important;
+    height: 2.125rem !important;
+    color: var(--ios-blue) !important;
+  }
+  #mail-view[data-mail-reader] .mail-view-actions [data-translate-email-icon-shell] .email-translation-language-trigger {
+    width: 1.125rem !important;
+    min-width: 1.125rem !important;
+    height: 2.125rem !important;
+    border-left: 1px solid var(--ios-separator) !important;
+  }
+  #mail-view[data-mail-reader] .mail-view-actions [data-translate-email-icon-shell] .email-translation-language-trigger svg {
+    width: 0.75rem !important;
+    height: 0.75rem !important;
+  }
+  #mail-view[data-mail-reader] .mail-view-actions [data-remote-content-banner] {
+    height: 2.125rem !important;
+    margin: 0 0.125rem !important;
+  }
+  #mail-view[data-mail-reader] .mail-view-actions [data-remote-content-banner]:not(.hidden) {
+    display: inline-flex !important;
+    align-items: center !important;
+    border-radius: 0.625rem !important;
+  }
+
+  /* Overflow "⋯" Dropdown Popover Menu (Apple Frosted Sheet) */
+  .ios-reader-overflow-menu.is-open {
+    display: flex !important;
+    flex-direction: column;
+    position: fixed;
+    top: calc(3.25rem + env(safe-area-inset-top, 0px));
+    right: 0.625rem;
+    z-index: 80;
+    min-width: 12.5rem;
+    max-width: calc(100vw - 1.25rem);
+    padding: 0.375rem;
+    border-radius: 0.875rem;
+    background: var(--ios-glass-strong);
+    backdrop-filter: blur(22px) saturate(190%);
+    -webkit-backdrop-filter: blur(22px) saturate(190%);
+    border: 1px solid var(--ios-separator);
+    box-shadow: var(--ios-shadow-float);
+  }
+  .ios-reader-overflow-item {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    width: 100%;
+    padding: 0.625rem 0.75rem;
+    border: 0;
+    border-radius: 0.625rem;
+    background: transparent;
+    color: var(--foreground);
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+  }
+  .ios-reader-overflow-item:active {
+    background: var(--ios-blue-soft);
+    color: var(--ios-blue);
+  }
+  .ios-reader-overflow-item svg {
+    width: 1.0625rem;
+    height: 1.0625rem;
+    flex-shrink: 0;
+    opacity: 0.85;
+  }
+  .ios-reader-overflow-sep {
+    height: 1px;
+    background: var(--ios-separator);
+    margin: 0.25rem 0.375rem;
+    opacity: 0.7;
+  }
+
+  /* Compact Reader Content Container — Maximum Reading Height! */
+  #mail-view[data-mail-reader] .mail-view-content {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 auto !important;
+    padding: 0.5rem 0.625rem calc(0.5rem + env(safe-area-inset-bottom, 0px)) !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+  }
+
+  /* Compact Subject Row (17px crisp bold, 2-line clamp unless tapped) */
+  #mail-view[data-mail-reader] .mail-view-content > .mail-view-subject-row {
+    order: -1;
+    margin: 0 0 0.375rem !important;
+    padding: 0 0.25rem !important;
+    gap: 0.25rem !important;
+  }
+  #mail-view[data-mail-reader] .mail-view-subject-row h1[data-mail-field="subject"] {
+    font-size: 1.03125rem !important;
+    line-height: 1.28 !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.02em !important;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  #mail-view[data-mail-reader] .mail-view-subject-row h1[data-mail-field="subject"].ios-subject-expanded {
+    display: block !important;
+    -webkit-line-clamp: unset !important;
+  }
+
+  /* Compact Integrated Sender + Recipient + Date Strip (~42px total!) */
+  #mail-view[data-mail-reader] .mail-view-sender {
+    align-items: center !important;
+    gap: 0.5625rem !important;
+    padding: 0 0.25rem 0.45rem !important;
+    margin: 0 0 0.25rem !important;
+    border-bottom: 1px solid var(--ios-separator) !important;
+  }
+  #mail-view[data-mail-reader] .mail-view-sender .mail-view-avatar {
+    width: 2rem !important;
+    height: 2rem !important;
+    min-width: 2rem !important;
+    min-height: 2rem !important;
+    font-size: 0.75rem !important;
+  }
+  #mail-view[data-mail-reader] .mail-view-sender .mail-view-fields {
+    gap: 0.125rem !important;
+    line-height: 1.25 !important;
+  }
+  #mail-view[data-mail-reader] .mail-view-sender [data-mail-field="from"] > span:first-child {
+    font-size: 0.875rem !important;
+    font-weight: 600 !important;
+  }
+  /* Inline compact recipient & date on single clean muted line */
+  #mail-view[data-mail-reader] .mail-view-sender [data-mail-field="to"],
+  #mail-view[data-mail-reader] .mail-view-sender .mail-view-recipients,
+  #mail-view[data-mail-reader] .mail-view-sender .mail-view-mobile-date {
+    font-size: 0.72rem !important;
+    line-height: 1.25 !important;
+    margin-top: 0 !important;
+    color: var(--muted-foreground) !important;
+  }
+  #mail-view[data-mail-reader] .mail-view-sender .mail-view-fields > .flex {
+    gap: 0.375rem !important;
+  }
+  #mail-view[data-mail-reader] .mail-view-sender button[data-slot="dropdown-menu-trigger"] {
+    width: 1.875rem !important;
+    height: 1.875rem !important;
+    min-width: 1.875rem !important;
+  }
+
+  /* Collapse redundant body-tools bar above iframe (its controls live in topbar & "⋯"!) */
+  #mail-view[data-mail-reader] .mail-view-body-tools.ios-body-tools-folded {
+    display: none !important;
+  }
+
+  /* Full-Height & Full-Width Email Body Iframe (Reclaims entire vertical canvas!) */
+  #mail-view[data-mail-reader] iframe[data-email-body-frame],
+  #mail-view[data-mail-reader] iframe[data-body-scroll-viewport="true"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: 1 1 auto !important;
+    min-height: calc(100dvh - 8.5rem) !important;
+    height: calc(100dvh - 8.5rem) !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+  }
+
+  /* Hide bottom Reply/ReplyAll/Forward bar on mobile (moved to topbar & "⋯" menu!) */
+  #mail-view[data-mail-reader] #reply-bar {
+    position: fixed !important;
+    left: -9999px !important;
+    top: -9999px !important;
+    width: 1px !important;
+    height: 1px !important;
+    overflow: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    padding: 0 !important;
+    border: 0 !important;
   }
 
   /* Mobile Login Card rem-scaled */
@@ -1451,22 +1799,22 @@ body.ios-login-page button[type="submit"]:hover {
     font-size: 1rem !important;
   }
 
-  /* Mobile Compose FAB lifted cleanly above iOS Bottom Tab Bar (56dp Material 3 / iOS) */
+  /* Mobile Compose FAB lifted cleanly above iOS Bottom Tab Bar */
   .mobile-compose-fab {
     background: var(--ios-blue) !important;
     color: #ffffff !important;
     border-radius: 9999px !important;
-    width: 3.5rem !important;
-    height: 3.5rem !important;
-    bottom: calc(4.875rem + env(safe-area-inset-bottom, 0px)) !important;
-    right: 1.125rem !important;
+    width: 3.375rem !important;
+    height: 3.375rem !important;
+    bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)) !important;
+    right: 1rem !important;
     box-shadow: 0 0.5rem 1.5rem rgba(0, 122, 255, 0.38), 0 0.125rem 0.375rem rgba(0, 0, 0, 0.14) !important;
     border: 0 !important;
     transition: transform 0.14s ease !important;
   }
   .mobile-compose-fab svg {
-    width: 1.5rem !important;
-    height: 1.5rem !important;
+    width: 1.4375rem !important;
+    height: 1.4375rem !important;
   }
   .mobile-compose-fab:active {
     transform: scale(0.93) !important;
@@ -1478,7 +1826,7 @@ body.ios-login-page button[type="submit"]:hover {
     max-width: calc(100vw - 1.5rem) !important;
   }
 
-  /* Authentic iOS 18 Translucent Bottom Tab Bar (62dp standard, 100% rem-scaled) */
+  /* Authentic iOS 18 Translucent Bottom Tab Bar (60dp, hidden while reading an email!) */
   body.ios-has-shell .ios-mobile-tabbar {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -1488,7 +1836,7 @@ body.ios-login-page button[type="submit"]:hover {
     right: 0;
     bottom: 0;
     z-index: 38;
-    height: calc(3.875rem + env(safe-area-inset-bottom, 0px));
+    height: calc(3.75rem + env(safe-area-inset-bottom, 0px));
     padding: 0.25rem 0.5rem calc(0.375rem + env(safe-area-inset-bottom, 0px));
     background: var(--ios-glass);
     backdrop-filter: blur(22px) saturate(190%);
@@ -1501,7 +1849,7 @@ body.ios-login-page button[type="submit"]:hover {
     align-items: center;
     justify-content: center;
     gap: 0.1875rem;
-    height: 3.125rem;
+    height: 3rem;
     border-radius: 0.75rem;
     color: var(--muted-foreground);
     text-decoration: none;
@@ -1518,15 +1866,8 @@ body.ios-login-page button[type="submit"]:hover {
     font-weight: 600;
   }
   .ios-mobile-tabbar svg {
-    width: 1.5rem;
-    height: 1.5rem;
+    width: 1.4375rem;
+    height: 1.4375rem;
     stroke-width: 1.9;
-  }
-
-  /* Appearance pill rem-scaled on mobile drawer */
-  .ios-theme-pill {
-    height: 2rem;
-    padding: 0 0.75rem;
-    font-size: 0.8125rem;
   }
 }

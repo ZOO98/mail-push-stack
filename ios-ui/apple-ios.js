@@ -38,7 +38,7 @@
     if (!vml) return;
     var rootPx = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
     var isSmall = window.matchMedia && window.matchMedia('(max-width: 1023.98px)').matches;
-    var rowRem = vml.viewMode === 'table' ? 2.75 : (isSmall ? 5.25 : 7.0625);
+    var rowRem = vml.viewMode === 'table' ? 2.75 : (isSmall ? 5.5 : 7.0625);
     var nextItemH = Math.round(rowRem * rootPx);
     var nextSubH = Math.round((vml.viewMode === 'table' ? 2 : 3) * rootPx);
     if (nextItemH > 0 && Math.abs((vml.itemHeight || 0) - nextItemH) >= 2) {
@@ -156,6 +156,9 @@
     if (!document.body) return;
     document.body.classList.toggle('ios-login-page', !!document.querySelector('[data-login-form]'));
     document.body.classList.toggle('ios-has-shell', !!document.getElementById('app-shell'));
+    var mailView = document.getElementById('mail-view');
+    var hasMailOpen = !!(mailView && mailView.querySelector('.mail-view-frame'));
+    document.body.classList.toggle('ios-reading-mail', hasMailOpen);
   }
 
   function tagSplitButtons() {
@@ -438,6 +441,7 @@
             triggerMarkAllRead(mBtn);
           });
           var actionsHost =
+            mobileHeader.querySelector('.mobile-topbar-mail-actions') ||
             mobileHeader.querySelector('[data-mobile-topbar-actions]') ||
             mobileHeader.querySelector('.flex.items-center:last-child') ||
             mobileHeader;
@@ -447,6 +451,247 @@
       }
     }
   }
+
+  /* ========================================================================
+     Full-Height Immersive Mobile Email Reader (Apple Mail / Gmail iOS)
+     - Consolidates Reply + Translate + Remote Images + Delete + Archive + "⋯"
+       into ONE slim 48px sticky top bar
+     - Moves Reply All, Forward, Day/Night Body Mode, Unread, Star, Move,
+       Labels, Spam cleanly into an Apple frosted overflow dropdown
+     - Zero duplicated DOM logic: every item proxies Gofer's native buttons!
+     ======================================================================== */
+  function replyIconSvg() {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>';
+  }
+  function replyAllIconSvg() {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 17 2 12 7 7"/><polyline points="12 17 7 12 12 7"/><path d="M22 18v-2a4 4 0 0 0-4-4H7"/></svg>';
+  }
+  function forwardIconSvg() {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 17 20 12 15 7"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/></svg>';
+  }
+  function moreIconSvg() {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/><circle cx="5" cy="12" r="1.2"/></svg>';
+  }
+  function contrastIconSvg() {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor" opacity="0.22"/></svg>';
+  }
+
+  function closeReaderOverflowMenu() {
+    var menu = document.getElementById('ios-reader-overflow-menu');
+    if (menu) menu.classList.remove('is-open');
+  }
+
+  document.addEventListener('click', function (ev) {
+    var menu = document.getElementById('ios-reader-overflow-menu');
+    if (!menu || !menu.classList.contains('is-open')) return;
+    if (ev.target && ev.target.closest && (ev.target.closest('#ios-reader-overflow-menu') || ev.target.closest('#ios-reader-more-btn'))) {
+      return;
+    }
+    closeReaderOverflowMenu();
+  });
+
+  function findReplyBarButton(kind) {
+    var bar = document.getElementById('reply-bar');
+    if (!bar) return null;
+    var btns = bar.querySelectorAll('button[data-on-click]');
+    for (var i = 0; i < btns.length; i++) {
+      var act = btns[i].getAttribute('data-on-click') || '';
+      if (act.indexOf('"' + kind + '"') !== -1) return btns[i];
+    }
+    if (kind === 'reply') return btns[0] || null;
+    if (kind === 'reply-all') return btns[1] || null;
+    if (kind === 'forward') return btns[2] || null;
+    return null;
+  }
+
+  function enhanceMobileMailReader() {
+    syncBodyClasses();
+    if (!window.matchMedia || !window.matchMedia('(max-width: 1023.98px)').matches) {
+      closeReaderOverflowMenu();
+      return;
+    }
+    var mailView = document.getElementById('mail-view');
+    if (!mailView) return;
+    var frame = mailView.querySelector('.mail-view-frame');
+    if (!frame) {
+      closeReaderOverflowMenu();
+      return;
+    }
+
+    // Tap subject to expand/collapse if >2 lines
+    var subj = frame.querySelector('.mail-view-subject-row h1[data-mail-field="subject"]');
+    if (subj && !subj.__iosExpandBound) {
+      subj.__iosExpandBound = true;
+      subj.addEventListener('click', function () {
+        subj.classList.toggle('ios-subject-expanded');
+      });
+    }
+
+    var actions = frame.querySelector('.mail-view-toolbar .mail-view-actions');
+    if (!actions || actions.getAttribute('data-ios-reader-enhanced') === '1') return;
+    actions.setAttribute('data-ios-reader-enhanced', '1');
+
+    // Collect Gofer's native toolbar buttons (after back button):
+    // Order in Gofer mailview.templ: [0]=Back, [1]=Delete, [2]=Archive, [3]=Move, [4]=Spam, [5]=Star, [6]=Labels, [7]=Read/Unread
+    var nativeBtns = [];
+    var allBtns = actions.querySelectorAll('button');
+    for (var i = 0; i < allBtns.length; i++) {
+      var b = allBtns[i];
+      if (b.classList.contains('mobile-back-button')) continue;
+      nativeBtns.push(b);
+    }
+
+    // Fold Move/Spam/Star/Labels/Read (index >= 2) into the "⋯" dropdown menu
+    var foldedNative = [];
+    for (var j = 2; j < nativeBtns.length; j++) {
+      var nb = nativeBtns[j];
+      var host = nb.closest('.contents') || nb;
+      nb.classList.add('ios-mobile-folded-action');
+      if (host !== nb && host.parentElement === actions) {
+        host.classList.add('ios-mobile-folded-action');
+      }
+      var lbl =
+        (nb.querySelector('.mail-view-action-label:not([data-when-read="false"])') && nb.querySelector('.mail-view-action-label').textContent.trim()) ||
+        nb.getAttribute('aria-label') ||
+        '更多操作';
+      var svgEl = nb.querySelector('svg');
+      foldedNative.push({
+        btn: nb,
+        label: lbl,
+        svgHtml: svgEl ? svgEl.outerHTML : ''
+      });
+    }
+
+    // Reparent Gofer's native Translate & Remote-Image controls from body-tools into slim topbar!
+    var bodyTools = frame.querySelector('.mail-view-body-tools');
+    var cycleThemeBtn = null;
+    if (bodyTools) {
+      var remoteBanner = bodyTools.querySelector('[data-remote-content-banner]');
+      var translateShell = bodyTools.querySelector('[data-translate-email-icon-shell]');
+      cycleThemeBtn = bodyTools.querySelector('[data-email-body-mode-cycle]');
+      var firstActionNode = nativeBtns[0] ? (nativeBtns[0].closest('span.contents') || nativeBtns[0]) : null;
+
+      if (remoteBanner) {
+        actions.insertBefore(remoteBanner, firstActionNode);
+      }
+      if (translateShell) {
+        actions.insertBefore(translateShell, firstActionNode);
+      }
+      bodyTools.classList.add('ios-body-tools-folded');
+    }
+
+    // Add crisp Apple Blue "Reply" icon button right into the slim top bar!
+    var replyTopBtn = document.createElement('button');
+    replyTopBtn.type = 'button';
+    replyTopBtn.className = 'ios-reader-mobile-btn ios-reader-reply-btn';
+    replyTopBtn.setAttribute('aria-label', '回复');
+    replyTopBtn.title = '回复';
+    replyTopBtn.innerHTML = replyIconSvg();
+    replyTopBtn.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      var target = findReplyBarButton('reply');
+      if (target) target.click();
+    });
+    var backBtn = actions.querySelector('.mobile-back-button');
+    if (backBtn && backBtn.nextSibling) {
+      actions.insertBefore(replyTopBtn, backBtn.nextSibling);
+    } else {
+      actions.appendChild(replyTopBtn);
+    }
+
+    // Add "⋯" Overflow Dropdown Trigger at far right of slim top bar
+    var moreBtn = document.createElement('button');
+    moreBtn.id = 'ios-reader-more-btn';
+    moreBtn.type = 'button';
+    moreBtn.className = 'ios-reader-mobile-btn';
+    moreBtn.setAttribute('aria-label', '更多操作');
+    moreBtn.title = '更多操作';
+    moreBtn.innerHTML = moreIconSvg();
+    actions.appendChild(moreBtn);
+
+    // Build / refresh frosted Apple dropdown menu
+    var oldMenu = document.getElementById('ios-reader-overflow-menu');
+    if (oldMenu) oldMenu.remove();
+    var menu = document.createElement('div');
+    menu.id = 'ios-reader-overflow-menu';
+    menu.className = 'ios-reader-overflow-menu';
+    menu.setAttribute('role', 'menu');
+
+    function addMenuItem(svgHtml, label, onClick) {
+      var item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'ios-reader-overflow-item';
+      item.setAttribute('role', 'menuitem');
+      item.innerHTML = (svgHtml || '') + '<span>' + label + '</span>';
+      item.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeReaderOverflowMenu();
+        onClick();
+      });
+      menu.appendChild(item);
+    }
+    function addSep() {
+      var s = document.createElement('div');
+      s.className = 'ios-reader-overflow-sep';
+      menu.appendChild(s);
+    }
+
+    addMenuItem(replyAllIconSvg(), '全部回复', function () {
+      var t = findReplyBarButton('reply-all');
+      if (t) t.click();
+    });
+    addMenuItem(forwardIconSvg(), '转发邮件', function () {
+      var t = findReplyBarButton('forward');
+      if (t) t.click();
+    });
+
+    if (cycleThemeBtn) {
+      addSep();
+      addMenuItem(contrastIconSvg(), '切换正文日/夜间模式', function () {
+        cycleThemeBtn.click();
+      });
+    }
+
+    if (foldedNative.length) {
+      addSep();
+      for (var k = 0; k < foldedNative.length; k++) {
+        (function (entry) {
+          addMenuItem(entry.svgHtml, entry.label, function () {
+            entry.btn.click();
+          });
+        })(foldedNative[k]);
+      }
+    }
+
+    document.body.appendChild(menu);
+
+    moreBtn.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      menu.classList.toggle('is-open');
+    });
+  }
+
+  var mailViewObserver = null;
+  function observeMailViewMutations() {
+    var mv = document.getElementById('mail-view');
+    if (!mv || mv.__iosMvObserved) return;
+    mv.__iosMvObserved = true;
+    if (mailViewObserver) {
+      try { mailViewObserver.disconnect(); } catch (e) {}
+    }
+    mailViewObserver = new MutationObserver(function () {
+      requestAnimationFrame(enhanceMobileMailReader);
+    });
+    mailViewObserver.observe(mv, { childList: true, subtree: false });
+  }
+
+  document.addEventListener('gofer:mail-view-closed', function () {
+    closeReaderOverflowMenu();
+    syncBodyClasses();
+  });
 
   function mountThemeToggle() {
     if (document.getElementById('ios-theme-toggle-btn')) return;
@@ -937,6 +1182,8 @@
     mountMarkAllReadButton();
     enhanceSidebarAccounts();
     observeSidebarMutations();
+    enhanceMobileMailReader();
+    observeMailViewMutations();
     ensureVirtualListPatched();
   }
 
@@ -958,6 +1205,8 @@
     mountMobileTabBar();
     mountThemeToggle();
     mountMarkAllReadButton();
+    enhanceMobileMailReader();
+    observeMailViewMutations();
     syncThemeColor();
     if (!tgt || tgt.id === 'sidebar-app-body' || tgt.id === 'main-content' || tgt.id === 'app-shell' || (tgt.querySelector && tgt.querySelector('[data-sidebar-account]'))) {
       enhanceSidebarAccounts();
@@ -970,8 +1219,11 @@
 
   document.addEventListener('htmx:afterSwap', function (ev) {
     var tgt = ev && ev.detail && ev.detail.target;
+    syncBodyClasses();
     tagSplitButtons();
     mountMarkAllReadButton();
+    enhanceMobileMailReader();
+    observeMailViewMutations();
     if (!tgt || tgt.id === 'sidebar-app-body' || tgt.id === 'main-content' || tgt.id === 'app-shell' || (tgt.querySelector && tgt.querySelector('[data-sidebar-account]'))) {
       enhanceSidebarAccounts();
       observeSidebarMutations();
@@ -982,6 +1234,7 @@
     syncBodyClasses();
     mountMobileTabBar();
     mountMarkAllReadButton();
+    enhanceMobileMailReader();
     syncActiveAccountHighlight();
     ensureVirtualListPatched();
   });
