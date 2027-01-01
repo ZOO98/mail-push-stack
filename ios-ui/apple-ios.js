@@ -165,29 +165,36 @@
     watchNavigationEntries();
     recordListNavKeyIfOnList();
 
-    // (a) Kill duplicate SPA slide animations on mobile so Chrome's native
-    // Predictive Back gesture is the ONLY transition the user ever sees!
-    if (window.GoferMobileNav && !window.GoferMobileNav.__iosInstantPanePatched) {
-      var origAnimClose = window.GoferMobileNav.animatePaneClose;
-      var origAnimOpen = window.GoferMobileNav.animatePaneOpen;
+    // (a) Kill sluggish full-page/pane slide animations on BOTH Desktop & Mobile:
+    // - Eliminates Gofer's 280ms HTMX swap stall (appPanelsSlideRemaining)
+    // - Eliminates full-viewport panel slide & layout measurement reflows
+    // - Makes Mail <-> Contacts <-> Calendar <-> Settings & Reader Back instant!
+    if (typeof window.appPanelsSlideRemaining === 'function' && !window.appPanelsSlideRemaining.__iosFast) {
+      var fastZero = function () { return 0; };
+      fastZero.__iosFast = true;
+      window.appPanelsSlideRemaining = fastZero;
+    }
+    if (typeof window.slideAppPanels === 'function' && !window.slideAppPanels.__iosFast) {
+      var fastNoopSlide = function () {};
+      fastNoopSlide.__iosFast = true;
+      window.slideAppPanels = fastNoopSlide;
+    }
+    if (typeof window.measureAppPanels === 'function' && !window.measureAppPanels.__iosFast) {
+      var fastNullMeasure = function () { return null; };
+      fastNullMeasure.__iosFast = true;
+      window.measureAppPanels = fastNullMeasure;
+    }
 
+    if (window.GoferMobileNav && !window.GoferMobileNav.__iosInstantPanePatched) {
       window.GoferMobileNav.animatePaneClose = function (clear) {
-        if (isMobileViewport()) {
-          document.documentElement.removeAttribute('data-pane-anim');
-          if (typeof clear === 'function') clear();
-          document.documentElement.removeAttribute('data-pane-anim');
-          syncBodyClasses();
-          return;
-        }
-        return origAnimClose.apply(this, arguments);
+        document.documentElement.removeAttribute('data-pane-anim');
+        if (typeof clear === 'function') clear();
+        document.documentElement.removeAttribute('data-pane-anim');
+        syncBodyClasses();
       };
 
       window.GoferMobileNav.animatePaneOpen = function () {
-        if (isMobileViewport()) {
-          document.documentElement.removeAttribute('data-pane-anim');
-          return;
-        }
-        return origAnimOpen.apply(this, arguments);
+        document.documentElement.removeAttribute('data-pane-anim');
       };
 
       window.GoferMobileNav.__iosInstantPanePatched = true;
@@ -347,22 +354,52 @@
     var swipe = null;
     var ignoringSyntheticCancel = false;
     var suppressClickUntil = 0;
+    var dragRafId = 0;
+    var pendingDragMx = 0;
 
     function isDrawerOpen() {
       return document.documentElement.hasAttribute('data-mobile-nav-open');
     }
 
     function clearInlineDrawerDrag(drawer, backdrop) {
+      if (dragRafId) {
+        cancelAnimationFrame(dragRafId);
+        dragRafId = 0;
+      }
       if (drawer) {
         drawer.style.transition = '';
         drawer.style.transform = '';
         drawer.style.visibility = '';
+        drawer.style.willChange = '';
       }
       if (backdrop) {
         backdrop.style.transition = '';
         backdrop.style.opacity = '';
         backdrop.style.visibility = '';
         backdrop.style.pointerEvents = '';
+        backdrop.style.willChange = '';
+      }
+    }
+
+    function flushDrawerDragFrame() {
+      dragRafId = 0;
+      if (!swipe || !swipe.locked || !swipe.drawer) return;
+      var drawer = swipe.drawer;
+      var backdrop = swipe.backdrop;
+      var w = swipe.drawerW;
+      var mx = pendingDragMx;
+      if (swipe.kind === 'open') {
+        var clamped = Math.max(0, Math.min(mx, w));
+        drawer.style.transform = 'translate3d(' + (clamped - w) + 'px, 0, 0)';
+        if (backdrop) {
+          backdrop.style.opacity = (clamped / w).toFixed(3);
+        }
+      } else if (swipe.kind === 'close') {
+        var clampedClose = Math.min(0, Math.max(mx, -w));
+        drawer.style.transform = 'translate3d(' + clampedClose + 'px, 0, 0)';
+        if (backdrop) {
+          backdrop.style.opacity = Math.max(0, 1 + clampedClose / w).toFixed(3);
+        }
       }
     }
 
@@ -469,43 +506,46 @@
             // Right-swipe locked -> hijack from Gofer archive & open sidebar!
             swipe.locked = true;
             abortGoferRowGestures(swipe.target);
+            swipe.drawer = document.querySelector('aside.app-drawer');
+            swipe.backdrop = document.querySelector('.mobile-nav-backdrop');
+            swipe.drawerW = (swipe.drawer && swipe.drawer.offsetWidth) || Math.min(window.innerWidth * 0.82, 328);
+            if (swipe.drawer) {
+              swipe.drawer.style.transition = 'none';
+              swipe.drawer.style.visibility = 'visible';
+              swipe.drawer.style.willChange = 'transform';
+            }
+            if (swipe.backdrop) {
+              swipe.backdrop.style.transition = 'none';
+              swipe.backdrop.style.visibility = 'visible';
+              swipe.backdrop.style.willChange = 'opacity';
+            }
           } else if (swipe.kind === 'close') {
             if (mx > 0) {
               swipe = null;
               return;
             }
             swipe.locked = true;
+            swipe.drawer = document.querySelector('aside.app-drawer');
+            swipe.backdrop = document.querySelector('.mobile-nav-backdrop');
+            swipe.drawerW = (swipe.drawer && swipe.drawer.offsetWidth) || Math.min(window.innerWidth * 0.82, 328);
+            if (swipe.drawer) {
+              swipe.drawer.style.transition = 'none';
+              swipe.drawer.style.visibility = 'visible';
+              swipe.drawer.style.willChange = 'transform';
+            }
+            if (swipe.backdrop) {
+              swipe.backdrop.style.transition = 'none';
+              swipe.backdrop.style.willChange = 'opacity';
+            }
           }
         }
 
         if (swipe.locked) {
           ev.stopImmediatePropagation();
           ev.stopPropagation();
-
-          var drawer = document.querySelector('aside.app-drawer');
-          var backdrop = document.querySelector('.mobile-nav-backdrop');
-          if (!drawer) return;
-          var w = drawer.offsetWidth || Math.min(window.innerWidth * 0.82, 328);
-
-          if (swipe.kind === 'open') {
-            var clamped = Math.max(0, Math.min(mx, w));
-            drawer.style.transition = 'none';
-            drawer.style.visibility = 'visible';
-            drawer.style.transform = 'translateX(' + (clamped - w) + 'px)';
-            if (backdrop) {
-              backdrop.style.transition = 'none';
-              backdrop.style.visibility = 'visible';
-              backdrop.style.opacity = String((clamped / w).toFixed(3));
-            }
-          } else if (swipe.kind === 'close') {
-            var clampedClose = Math.min(0, Math.max(mx, -w));
-            drawer.style.transition = 'none';
-            drawer.style.visibility = 'visible';
-            drawer.style.transform = 'translateX(' + clampedClose + 'px)';
-            if (backdrop) {
-              backdrop.style.transition = 'none';
-              backdrop.style.opacity = String(Math.max(0, 1 + clampedClose / w).toFixed(3));
-            }
+          pendingDragMx = mx;
+          if (!dragRafId) {
+            dragRafId = requestAnimationFrame(flushDrawerDragFrame);
           }
         }
       },
@@ -1541,7 +1581,7 @@
     if (vml.__iosSmoothPatched) return true;
     vml.__iosSmoothPatched = true;
 
-    // 1. Larger overscan & expanded in-memory chunk cache (10 chunks = ~1,000 emails cached!)
+    // 1. Larger overscan, expanded chunk cache & ZERO sluggish FLIP/WAAPI row transitions!
     var TARGET_OVERSCAN = 18;
     var HYSTERESIS_MARGIN = 6;
     var LOOKAHEAD_ROWS = 120;
@@ -1551,6 +1591,19 @@
     vml.chunkBuffer = 10;
     vml.poolSlack = 10;
     vml.loadingSkeletonMinDuration = 0; // Never artificially stall for 180ms!
+
+    // Eliminate expensive getBoundingClientRect() + WAAPI row-cloning animations on folder/filter/refresh!
+    vml.prefersReducedMotion = function () { return true; };
+    vml.captureListTransition = function () { return null; };
+    vml.animateListTransition = function () {
+      document.documentElement.classList.remove('mail-list-entering');
+    };
+    vml.animateRenderedRows = function () {
+      document.documentElement.classList.remove('mail-list-entering');
+    };
+    vml.fanInRows = function () {
+      document.documentElement.classList.remove('mail-list-entering');
+    };
 
     var origApplyDensity = vml.applyPaneLayoutDensity ? vml.applyPaneLayoutDensity.bind(vml) : null;
     if (origApplyDensity) {
@@ -1810,12 +1863,35 @@
     return true;
   }
 
+  function patchVirtualContactsList() {
+    var scrollEl = document.getElementById('contacts-list-scroll');
+    if (!scrollEl || !scrollEl._virtualContactsList) return false;
+    var vcl = scrollEl._virtualContactsList;
+    if (vcl.__iosSmoothPatched) return true;
+    vcl.__iosSmoothPatched = true;
+    vcl.loadingSkeletonMinDuration = 0;
+    vcl.prefersReducedMotion = function () { return true; };
+    vcl.captureListTransition = function () { return null; };
+    vcl.animateListTransition = function () {
+      document.documentElement.classList.remove('mail-list-entering');
+    };
+    vcl.animateRenderedRows = function () {
+      document.documentElement.classList.remove('mail-list-entering');
+    };
+    vcl.fanInRows = function () {
+      document.documentElement.classList.remove('mail-list-entering');
+    };
+    return true;
+  }
+
   function ensureVirtualListPatched() {
+    patchVirtualContactsList();
     if (patchVirtualMailList()) return;
     // Retry briefly if VirtualMailList initializes slightly after DOMContentLoaded
     var attempts = 0;
     var timer = setInterval(function () {
       attempts++;
+      patchVirtualContactsList();
       if (patchVirtualMailList() || attempts > 20) clearInterval(timer);
     }, 150);
   }
@@ -1837,7 +1913,14 @@
     enhanceMailCardsIn(document.getElementById('mail-list-scroll') || document);
   }
 
-  window.addEventListener('resize', applyDynamicViewportScale, { passive: true });
+  var resizeRaf = 0;
+  window.addEventListener('resize', function () {
+    if (resizeRaf) return;
+    resizeRaf = requestAnimationFrame(function () {
+      resizeRaf = 0;
+      applyDynamicViewportScale();
+    });
+  }, { passive: true });
   window.addEventListener('orientationchange', function () {
     setTimeout(applyDynamicViewportScale, 80);
   }, { passive: true });
@@ -1848,53 +1931,61 @@
     init();
   }
 
-  document.addEventListener('htmx:afterSettle', function (ev) {
-    var tgt = ev && ev.detail && ev.detail.target;
-    patchMobileBackNavigation();
-    syncBodyClasses();
-    tagSplitButtons();
-    mountMobileTabBar();
-    mountThemeToggle();
-    mountMarkAllReadButton();
-    enhanceMobileMailReader();
-    observeMailViewMutations();
-    syncThemeColor();
-    if (!tgt || tgt.id === 'sidebar-app-body' || tgt.id === 'main-content' || tgt.id === 'app-shell' || (tgt.querySelector && tgt.querySelector('[data-sidebar-account]'))) {
-      enhanceSidebarAccounts();
-      observeSidebarMutations();
-    } else {
-      syncActiveAccountHighlight();
+  // Coalesce back-to-back htmx:afterSwap + htmx:afterSettle into ONE rAF pass!
+  var uiSyncRaf = 0;
+  var uiSyncTarget = null;
+  var uiSyncNeedSidebar = false;
+
+  function scheduleUiSync(tgt, includeFull) {
+    if (tgt) uiSyncTarget = tgt;
+    if (
+      includeFull ||
+      !tgt ||
+      tgt.id === 'sidebar-app-body' ||
+      tgt.id === 'main-content' ||
+      tgt.id === 'app-shell' ||
+      (tgt.querySelector && tgt.querySelector('[data-sidebar-account]'))
+    ) {
+      uiSyncNeedSidebar = true;
     }
-    ensureVirtualListPatched();
-    enhanceMailCardsIn(tgt || document.getElementById('mail-list-scroll'));
-  });
+    if (uiSyncRaf) return;
+    uiSyncRaf = requestAnimationFrame(function () {
+      uiSyncRaf = 0;
+      var target = uiSyncTarget;
+      var needSidebar = uiSyncNeedSidebar;
+      uiSyncTarget = null;
+      uiSyncNeedSidebar = false;
+
+      patchMobileBackNavigation();
+      syncBodyClasses();
+      tagSplitButtons();
+      mountMobileTabBar();
+      mountThemeToggle();
+      mountMarkAllReadButton();
+      enhanceMobileMailReader();
+      observeMailViewMutations();
+      syncThemeColor();
+      if (needSidebar) {
+        enhanceSidebarAccounts();
+        observeSidebarMutations();
+      } else {
+        syncActiveAccountHighlight();
+      }
+      ensureVirtualListPatched();
+      enhanceMailCardsIn(target || document.getElementById('mail-list-scroll'));
+    });
+  }
 
   document.addEventListener('htmx:afterSwap', function (ev) {
-    var tgt = ev && ev.detail && ev.detail.target;
-    patchMobileBackNavigation();
-    syncBodyClasses();
-    tagSplitButtons();
-    mountMarkAllReadButton();
-    enhanceMobileMailReader();
-    observeMailViewMutations();
-    if (!tgt || tgt.id === 'sidebar-app-body' || tgt.id === 'main-content' || tgt.id === 'app-shell' || (tgt.querySelector && tgt.querySelector('[data-sidebar-account]'))) {
-      enhanceSidebarAccounts();
-      observeSidebarMutations();
-    }
-    enhanceMailCardsIn(tgt || document.getElementById('mail-list-scroll'));
+    scheduleUiSync(ev && ev.detail && ev.detail.target, false);
+  });
+
+  document.addEventListener('htmx:afterSettle', function (ev) {
+    scheduleUiSync(ev && ev.detail && ev.detail.target, false);
   });
 
   window.addEventListener('popstate', function () {
-    if (isMobileViewport()) {
-      document.documentElement.removeAttribute('data-pane-anim');
-    }
-    patchMobileBackNavigation();
-    syncBodyClasses();
-    mountMobileTabBar();
-    mountMarkAllReadButton();
-    enhanceMobileMailReader();
-    syncActiveAccountHighlight();
-    ensureVirtualListPatched();
-    enhanceMailCardsIn(document.getElementById('mail-list-scroll'));
+    document.documentElement.removeAttribute('data-pane-anim');
+    scheduleUiSync(document.getElementById('mail-list-scroll'), false);
   });
 })();

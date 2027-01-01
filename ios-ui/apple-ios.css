@@ -28,8 +28,8 @@ html[data-theme="express"] {
   --ios-fill: rgba(120, 120, 128, 0.11);
   --ios-fill-secondary: rgba(120, 120, 128, 0.17);
   --ios-separator: rgba(60, 60, 67, 0.13);
-  --ios-glass: rgba(249, 249, 251, 0.88);
-  --ios-glass-strong: rgba(255, 255, 255, 0.94);
+  --ios-glass: rgba(249, 249, 251, 0.97);
+  --ios-glass-strong: #ffffff;
   --ios-sidebar-surface: #f2f2f7;
   --ios-seg-thumb: #ffffff;
   --ios-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.035);
@@ -99,8 +99,8 @@ html[data-theme="express"].dark {
   --ios-fill: rgba(120, 120, 128, 0.24);
   --ios-fill-secondary: rgba(120, 120, 128, 0.34);
   --ios-separator: rgba(84, 84, 88, 0.52);
-  --ios-glass: rgba(28, 28, 30, 0.86);
-  --ios-glass-strong: rgba(38, 38, 42, 0.94);
+  --ios-glass: rgba(22, 22, 24, 0.97);
+  --ios-glass-strong: #242426;
   --ios-sidebar-surface: #161618;
   --ios-seg-thumb: #48484a;
   --ios-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.28);
@@ -200,6 +200,74 @@ hr.divider-etched {
 }
 
 /* ==========================================================================
+   SYSTEM-WIDE 60/120FPS ANIMATION & COMPOSITOR DISCIPLINE (Desktop + Mobile)
+   Big-Tech Performance Architecture (Linear / Gmail / Apple HIG):
+   1. Zero real-time backdrop-filter blur over scrolling viewports & backdrops
+   2. Zero transition: all, zero box-shadow transitions, zero layout transitions
+      (grid-template-rows / height / width / max-width / margin / top / left)
+   3. Disable heavy multi-row FLIP / stagger / full-page pane-slide animations
+   4. Keep ONLY functional loading spinners & ultra-fast GPU transform/opacity
+      micro-feedback (<= 160ms) so UI feels instant on every device!
+   5. Isolate major panes with CSS containment (contain: layout style)
+   ========================================================================== */
+#mail-list,
+#contacts-list,
+#calendar-main,
+#settings-content,
+aside.app-drawer,
+#mail-view {
+  contain: layout style;
+}
+
+/* Never stall rows invisible waiting for fan-in stagger */
+.mail-list-entering :is(#mail-list-scroll, #contacts-list-scroll) .mail-list-item {
+  opacity: 1 !important;
+}
+
+/* Kill heavy full-page / pane-swap / stagger / layout-thrashing animations */
+[data-mail-pane-layout] > [data-mail-reader],
+[data-mail-pane-layout] > #mail-list,
+html[data-pane-anim] #main-content > [data-mail-reader],
+html[data-pane-anim] #main-content > #mail-list,
+[data-switch-skeleton],
+.mail-filters-applied > *,
+.animate-fade-in,
+.animate-pulse,
+.mail-skeleton,
+.calendar-skeleton,
+.thread-sub-item {
+  animation: none !important;
+}
+
+/* Kill layout-thrashing transitions (grid-template-rows / height / width / margin) */
+.login-reveal,
+.login-reveal[data-open],
+.outlook-push-reveal,
+.outlook-push-option [data-outlook-push-folded],
+.sidebar-account-folders,
+[data-sidebar-folder] > div,
+[data-sidebar-tag-group] > div,
+[data-mail-card-field],
+.mail-list-card,
+.mail-list-item,
+[data-contact-row] {
+  transition: none !important;
+}
+
+/* Keep smooth compositor-only drawer slide (transform + opacity ONLY, <=180ms) */
+@media (max-width: 1023.98px) {
+  .app-drawer {
+    transition: transform 180ms cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 180ms !important;
+  }
+  html[data-mobile-nav-open] .app-drawer {
+    transition: transform 180ms cubic-bezier(0.2, 0, 0, 1) !important;
+  }
+  .mobile-nav-backdrop {
+    transition: opacity 180ms linear !important;
+  }
+}
+
+/* ==========================================================================
    Sidebar (macOS Sequoia / iPadOS Mail Sidebar — Zero Full-Panel Blur Lag!)
    ========================================================================== */
 aside.app-drawer.surface-leather {
@@ -244,7 +312,7 @@ aside.app-drawer.surface-leather {
   font-size: 12.5px !important;
   font-weight: 500 !important;
   color: var(--muted-foreground) !important;
-  transition: color 0.16s ease !important;
+  transition: color 90ms linear !important;
 }
 .sidebar-app-nav [data-active="true"],
 .sidebar-app-nav [aria-current="page"] {
@@ -264,7 +332,7 @@ aside.app-drawer.surface-leather {
 aside.app-drawer nav a,
 aside.app-drawer nav button {
   border-radius: 10px !important;
-  transition: background-color 0.14s ease, color 0.14s ease !important;
+  transition: none !important;
 }
 aside.app-drawer nav a:hover,
 aside.app-drawer nav button:hover {
@@ -310,7 +378,7 @@ aside.app-drawer a[href="/"][class*="border"]:hover {
   border-radius: 11px !important;
   font-weight: 600 !important;
   box-shadow: 0 2px 8px rgba(0, 122, 255, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
-  transition: transform 0.12s ease, background-color 0.14s ease, box-shadow 0.14s ease !important;
+  transition: transform 90ms linear, background-color 90ms linear !important;
 }
 #sidebar-compose-btn:hover,
 [data-sidebar-create] > button:hover,
@@ -389,7 +457,7 @@ html[data-corners="square"] .ios-split-btn .btn-skeuo.rounded-l-none,
   border-radius: 10px !important;
   cursor: pointer !important;
   user-select: none;
-  transition: background-color 0.14s ease, color 0.14s ease !important;
+  transition: none !important;
 }
 
 [data-sidebar-account]:not([data-sidebar-account="__unified__"]) > .sidebar-account-toggle:hover {
@@ -447,7 +515,7 @@ html[data-corners="square"] .ios-split-btn .btn-skeuo.rounded-l-none,
 .ios-account-chevron-btn svg {
   width: 14px !important;
   height: 14px !important;
-  transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1) !important;
+  transition: transform 140ms cubic-bezier(0.2, 0, 0, 1) !important;
 }
 
 /* Collapsed by default (zero-FOUC) */
@@ -572,7 +640,7 @@ input[type="search"] {
   border: 1px solid transparent !important;
   border-radius: 12px !important;
   box-shadow: none !important;
-  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;
+  transition: border-color 100ms linear, background-color 100ms linear !important;
 }
 .mail-list-search-input-wrap:focus-within,
 input[type="search"]:focus {
@@ -724,7 +792,7 @@ html[data-theme] .mail-list-item[data-is-read="false"]:not([data-mail-selected])
   border-radius: 12px !important;
   box-shadow: none !important;
   padding: 9px 12px 9px 22px !important;
-  transition: background-color 0.1s ease !important;
+  transition: none !important;
 }
 
 /* Delicate Apple Inset Hairline Separator */
@@ -1011,7 +1079,10 @@ html.dark #mail-view iframe {
   border: 1px solid var(--ios-separator) !important;
   border-radius: 15px !important;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 2px 8px rgba(0, 0, 0, 0.02) !important;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease !important;
+  contain: layout style paint;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
+  transition: border-color 100ms linear !important;
 }
 .settings-account-card:hover {
   border-color: rgba(0, 122, 255, 0.28) !important;
@@ -1120,7 +1191,7 @@ select,
   border-radius: 11px !important;
   border: 1px solid var(--ios-separator) !important;
   background: var(--card) !important;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+  transition: border-color 100ms linear !important;
 }
 input:not([type="checkbox"]):not([type="radio"]):focus,
 textarea:focus,
@@ -1131,20 +1202,15 @@ select:focus,
   outline: none !important;
 }
 
-/* Dialog Backdrop — Blur ONLY when explicitly open (zero hidden GPU layers!) */
-[data-slot="dialog-overlay"][data-open] {
-  background: rgba(0, 0, 0, 0.34) !important;
-  backdrop-filter: blur(8px) saturate(140%) !important;
-  -webkit-backdrop-filter: blur(8px) saturate(140%) !important;
-}
-[data-slot="dialog-overlay"]:not([data-open]) {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-/* Suppress hidden dialog-close blur layers too */
+/* Dialog Backdrop — Clean Dim Scrim (ZERO expensive full-screen GPU blur!) */
+[data-slot="dialog-overlay"][data-open],
+[data-slot="dialog-overlay"]:not([data-open]),
 [hidden] [data-slot="dialog-close"] {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+}
+[data-slot="dialog-overlay"][data-open] {
+  background: rgba(0, 0, 0, 0.38) !important;
 }
 
 [data-slot="dialog-content"],
@@ -1159,7 +1225,7 @@ select:focus,
   box-shadow: none !important;
 }
 
-/* Dropdown Menus & Popovers — Blur ONLY when open! */
+/* Dropdown Menus & Popovers — Crisp High-Opacity Elevated Surface (ZERO blur lag!) */
 [data-slot="dropdown-menu-content"],
 [data-slot="popover-content"],
 [data-slot="select-content"],
@@ -1169,18 +1235,14 @@ select:focus,
   border: 1px solid var(--ios-separator) !important;
   box-shadow: var(--ios-shadow-float) !important;
   padding: 5px !important;
-}
-[data-slot="dropdown-menu-content"]:not([data-closed]):not([hidden]),
-[data-slot="popover-content"]:not([data-closed]):not([hidden]),
-[data-slot="select-content"]:not([data-closed]):not([hidden]) {
-  backdrop-filter: blur(18px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 [data-slot="dropdown-menu-item"],
 [data-slot="select-item"],
 [role="menuitem"] {
   border-radius: 9px !important;
-  transition: background-color 0.12s ease !important;
+  transition: none !important;
 }
 [data-slot="dropdown-menu-item"]:hover,
 [data-slot="select-item"]:hover,
@@ -1189,13 +1251,13 @@ select:focus,
   color: var(--ios-blue) !important;
 }
 
-/* Toast Notifications -> Apple Dynamic Island / Banner Pill */
+/* Toast Notifications -> Crisp Apple Banner Pill (ZERO blur lag!) */
 [role="region"][aria-label*="通知"] [role="dialog"],
 [role="region"][aria-label*="Notification"] [role="dialog"] {
   border-radius: 16px !important;
   background: var(--ios-glass-strong) !important;
-  backdrop-filter: blur(18px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border: 1px solid var(--ios-separator) !important;
   box-shadow: var(--ios-shadow-float) !important;
 }
@@ -1217,8 +1279,8 @@ html.dark body.ios-login-page {
 }
 body.ios-login-page .min-h-screen > .w-full.max-w-sm {
   background: var(--ios-glass-strong) !important;
-  backdrop-filter: blur(22px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border: 1px solid var(--ios-separator) !important;
   border-radius: 24px !important;
   padding: 34px 28px 30px !important;
@@ -1321,8 +1383,8 @@ body.ios-login-page button[type="submit"]:hover {
     padding: 0.5rem 0.75rem;
     border-radius: 0.75rem;
     background: var(--ios-glass-strong);
-    backdrop-filter: blur(16px) saturate(180%);
-    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     border: 1px solid var(--ios-separator);
     box-shadow: var(--ios-shadow-float);
     color: var(--foreground);
@@ -1346,8 +1408,8 @@ body.ios-login-page button[type="submit"]:hover {
      ------------------------------------------------------------------------ */
   header.mobile-topbar.surface-leather {
     background: var(--ios-glass) !important;
-    backdrop-filter: blur(20px) saturate(185%) !important;
-    -webkit-backdrop-filter: blur(20px) saturate(185%) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
     border-bottom: 1px solid var(--ios-separator) !important;
     padding-top: env(safe-area-inset-top, 0px) !important;
     padding-left: 0.5rem !important;
@@ -1458,11 +1520,8 @@ body.ios-login-page button[type="submit"]:hover {
     border-bottom-right-radius: 1.375rem !important;
     box-shadow: var(--ios-shadow-float) !important;
     padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)) !important;
-  }
-  aside.app-drawer.surface-leather[data-open="true"],
-  aside.app-drawer.surface-leather.translate-x-0 {
-    backdrop-filter: blur(24px) saturate(185%) !important;
-    -webkit-backdrop-filter: blur(24px) saturate(185%) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 
   /* Hide duplicate Mail/Contacts/Calendar switcher in drawer on mobile
@@ -1584,9 +1643,9 @@ body.ios-login-page button[type="submit"]:hover {
   }
 
   .mobile-nav-backdrop:not([hidden]) {
-    background: rgba(0, 0, 0, 0.34) !important;
-    backdrop-filter: blur(6px) !important;
-    -webkit-backdrop-filter: blur(6px) !important;
+    background: rgba(0, 0, 0, 0.36) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 
   /* ------------------------------------------------------------------------
@@ -1762,8 +1821,8 @@ body.ios-login-page button[type="submit"]:hover {
     height: auto !important;
     padding: env(safe-area-inset-top, 0px) 0.375rem 0 !important;
     background: var(--ios-glass) !important;
-    backdrop-filter: blur(20px) saturate(185%) !important;
-    -webkit-backdrop-filter: blur(20px) saturate(185%) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
     border-bottom: 1px solid var(--ios-separator) !important;
     gap: 0.125rem !important;
   }
@@ -1860,8 +1919,8 @@ body.ios-login-page button[type="submit"]:hover {
     padding: 0.375rem;
     border-radius: 0.875rem;
     background: var(--ios-glass-strong);
-    backdrop-filter: blur(22px) saturate(190%);
-    -webkit-backdrop-filter: blur(22px) saturate(190%);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     border: 1px solid var(--ios-separator);
     box-shadow: var(--ios-shadow-float);
   }
@@ -2053,8 +2112,8 @@ body.ios-login-page button[type="submit"]:hover {
     height: calc(3.75rem + env(safe-area-inset-bottom, 0px));
     padding: 0.25rem 0.5rem calc(0.375rem + env(safe-area-inset-bottom, 0px));
     background: var(--ios-glass);
-    backdrop-filter: blur(22px) saturate(190%);
-    -webkit-backdrop-filter: blur(22px) saturate(190%);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     border-top: 1px solid var(--ios-separator);
   }
   .ios-mobile-tabbar a {
