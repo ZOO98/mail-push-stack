@@ -147,6 +147,9 @@ class SSEPresenceKeeper(threading.Thread):
         path = parsed.path or "/api/events"
         if parsed.query:
             path += "?" + parsed.query
+        web_parsed = urllib.parse.urlparse(MAIL_WEB_URL)
+        public_host = web_parsed.netloc or host
+        public_proto = web_parsed.scheme or "https"
 
         backoff = 2.0
         connected_logged = False
@@ -161,6 +164,9 @@ class SSEPresenceKeeper(threading.Thread):
                     "GET",
                     path,
                     headers={
+                        "Host": public_host,
+                        "X-Forwarded-Host": public_host,
+                        "X-Forwarded-Proto": public_proto,
                         "Accept": "text/event-stream",
                         "Cache-Control": "no-cache",
                         "Cookie": f"gofer_session={self.session_token}",
