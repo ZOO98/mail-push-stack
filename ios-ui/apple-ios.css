@@ -1384,6 +1384,71 @@ body.ios-login-page button[type="submit"]:hover {
   }
 
   /* ------------------------------------------------------------------------
+     1b. Mobile Long-Press Selection Bar -> Clean Dedicated 2nd Row!
+     Overrides Gofer's position:fixed overlay so the selection bar NEVER
+     overlaps with "收件箱" in .mobile-topbar, keeping 2 distinct clean rows.
+     ------------------------------------------------------------------------ */
+  #mail-list[data-mail-selecting] :is(.mail-list-toolbar, .contacts-list-toolbar) {
+    position: relative !important;
+    inset: auto !important;
+    z-index: 20 !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 0.25rem !important;
+    width: 100% !important;
+    min-height: 3.125rem !important;
+    height: 3.125rem !important;
+    padding: 0 0.5rem !important;
+    background: var(--ios-sidebar-surface) !important;
+    border-bottom: 1px solid var(--ios-separator) !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+    flex-shrink: 0 !important;
+  }
+  #mail-list[data-mail-selecting] :is(.mail-list-toolbar, .contacts-list-toolbar)::-webkit-scrollbar {
+    display: none;
+  }
+  #mail-list[data-mail-selecting] [data-mail-selection-clear],
+  #mail-list[data-mail-selecting] .contacts-list-toolbar [data-contact-selection-clear] {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.375rem !important;
+    height: 2.125rem !important;
+    padding: 0 0.6875rem !important;
+    border-radius: 9999px !important;
+    background: var(--ios-blue-soft) !important;
+    color: var(--ios-blue) !important;
+    font-size: 0.875rem !important;
+    font-weight: 600 !important;
+    flex-shrink: 0 !important;
+  }
+  #mail-list[data-mail-selecting] .mail-select-all {
+    height: 2.25rem !important;
+    padding-inline: 0.375rem 0 !important;
+    flex-shrink: 0 !important;
+  }
+  #mail-list[data-mail-selecting] .mail-list-toolbar [data-mail-selection-action],
+  #mail-list[data-mail-selecting] .contacts-list-toolbar [data-contact-selection-action],
+  #mail-list[data-mail-selecting] :is(.mail-list-toolbar, .contacts-list-toolbar) button[data-slot="dropdown-menu-trigger"] {
+    width: 2.375rem !important;
+    min-width: 2.375rem !important;
+    height: 2.375rem !important;
+    border-radius: 0.625rem !important;
+    color: var(--foreground) !important;
+    flex-shrink: 0 !important;
+  }
+  #mail-list[data-mail-selecting] .mail-list-toolbar [data-mail-selection-action="delete"] {
+    color: var(--ios-red) !important;
+  }
+
+  /* Belt-and-suspenders: hide Gofer's right-swipe archive strip completely
+     (right-swipe now opens the sidebar drawer instead!) */
+  .mail-swipe-action[data-action="archive"] {
+    display: none !important;
+  }
+
+  /* ------------------------------------------------------------------------
      2. Mobile Slide-Out Drawer (ZERO App-Nav Collision + Lush rem Sizing!)
      ------------------------------------------------------------------------ */
   aside.app-drawer.surface-leather {

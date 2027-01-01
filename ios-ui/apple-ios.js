@@ -333,6 +333,230 @@
   }
 
   /* ========================================================================
+     1b. Mobile Gesture Engine:
+         - Completely disables Gofer's "Right-Swipe to Archive"
+         - Turns Right-Swipe on the mail list into smooth Sidebar Drawer open
+           (with real-time finger-follow preview!)
+         - Adds Left-Swipe on open Sidebar Drawer / backdrop to close it
+         - Keeps Gofer's Left-Swipe to Delete & Long-Press Selection intact
+     ======================================================================== */
+  function setupMobileDrawerSwipeGesture() {
+    if (window.__iosDrawerSwipeReady) return;
+    window.__iosDrawerSwipeReady = true;
+
+    var swipe = null;
+    var ignoringSyntheticCancel = false;
+    var suppressClickUntil = 0;
+
+    function isDrawerOpen() {
+      return document.documentElement.hasAttribute('data-mobile-nav-open');
+    }
+
+    function clearInlineDrawerDrag(drawer, backdrop) {
+      if (drawer) {
+        drawer.style.transition = '';
+        drawer.style.transform = '';
+        drawer.style.visibility = '';
+      }
+      if (backdrop) {
+        backdrop.style.transition = '';
+        backdrop.style.opacity = '';
+        backdrop.style.visibility = '';
+        backdrop.style.pointerEvents = '';
+      }
+    }
+
+    function abortGoferRowGestures(target) {
+      if (!target) return;
+      ignoringSyntheticCancel = true;
+      try {
+        target.dispatchEvent(new Event('touchcancel', { bubbles: true, cancelable: false }));
+      } catch (e) {}
+      ignoringSyntheticCancel = false;
+      var swipingRows = document.querySelectorAll('#mail-list-scroll .mail-list-item[data-swiping]');
+      for (var i = 0; i < swipingRows.length; i++) {
+        swipingRows[i].removeAttribute('data-swiping');
+        swipingRows[i].removeAttribute('data-swipe-armed');
+        var a = swipingRows[i].querySelector(':scope > a');
+        if (a) {
+          a.style.transition = '';
+          a.style.transform = '';
+        }
+        var strip = swipingRows[i].querySelector(':scope > .mail-swipe-action');
+        if (strip) strip.remove();
+      }
+    }
+
+    window.addEventListener(
+      'click',
+      function (ev) {
+        if (Date.now() < suppressClickUntil) {
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+          ev.stopPropagation();
+        }
+      },
+      true
+    );
+
+    window.addEventListener(
+      'touchstart',
+      function (ev) {
+        swipe = null;
+        if (!isMobileViewport() || !ev.touches || ev.touches.length !== 1) return;
+        if (document.body && document.body.classList.contains('ios-reading-mail')) return;
+        var tgt = ev.target;
+        if (!tgt || !tgt.closest) return;
+        // Ignore modals, dialogs, popovers, inputs
+        if (tgt.closest('[data-slot="dialog-content"], [role="dialog"], [role="menu"], input, textarea, select')) return;
+
+        var t = ev.touches[0];
+        var openNow = isDrawerOpen();
+
+        if (openNow) {
+          swipe = {
+            kind: 'close',
+            x: t.clientX,
+            y: t.clientY,
+            lastX: t.clientX,
+            t0: Date.now(),
+            locked: false,
+            target: tgt
+          };
+          return;
+        }
+
+        // Only attach right-swipe drawer opener on main workspace/list area (not while selecting)
+        var mailList = document.getElementById('mail-list');
+        if (mailList && mailList.hasAttribute('data-mail-selecting')) return;
+        if (!tgt.closest('#main-content, #mail-list, #contacts-list-scroll, #calendar-main, header.mobile-topbar')) return;
+
+        swipe = {
+          kind: 'open',
+          x: t.clientX,
+          y: t.clientY,
+          lastX: t.clientX,
+          t0: Date.now(),
+          locked: false,
+          target: tgt
+        };
+      },
+      { capture: true, passive: true }
+    );
+
+    window.addEventListener(
+      'touchmove',
+      function (ev) {
+        if (!swipe || !ev.touches || ev.touches.length !== 1) return;
+        var t = ev.touches[0];
+        var mx = t.clientX - swipe.x;
+        var my = t.clientY - swipe.y;
+        swipe.lastX = t.clientX;
+
+        if (!swipe.locked) {
+          if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+          if (Math.abs(my) >= Math.abs(mx) * 0.9) {
+            // Vertical scroll -> hands off completely
+            swipe = null;
+            return;
+          }
+          if (swipe.kind === 'open') {
+            if (mx < 0) {
+              // Left-swipe -> hand off to Gofer's native left-swipe delete
+              swipe = null;
+              return;
+            }
+            // Right-swipe locked -> hijack from Gofer archive & open sidebar!
+            swipe.locked = true;
+            abortGoferRowGestures(swipe.target);
+          } else if (swipe.kind === 'close') {
+            if (mx > 0) {
+              swipe = null;
+              return;
+            }
+            swipe.locked = true;
+          }
+        }
+
+        if (swipe.locked) {
+          ev.stopImmediatePropagation();
+          ev.stopPropagation();
+
+          var drawer = document.querySelector('aside.app-drawer');
+          var backdrop = document.querySelector('.mobile-nav-backdrop');
+          if (!drawer) return;
+          var w = drawer.offsetWidth || Math.min(window.innerWidth * 0.82, 328);
+
+          if (swipe.kind === 'open') {
+            var clamped = Math.max(0, Math.min(mx, w));
+            drawer.style.transition = 'none';
+            drawer.style.visibility = 'visible';
+            drawer.style.transform = 'translateX(' + (clamped - w) + 'px)';
+            if (backdrop) {
+              backdrop.style.transition = 'none';
+              backdrop.style.visibility = 'visible';
+              backdrop.style.opacity = String((clamped / w).toFixed(3));
+            }
+          } else if (swipe.kind === 'close') {
+            var clampedClose = Math.min(0, Math.max(mx, -w));
+            drawer.style.transition = 'none';
+            drawer.style.visibility = 'visible';
+            drawer.style.transform = 'translateX(' + clampedClose + 'px)';
+            if (backdrop) {
+              backdrop.style.transition = 'none';
+              backdrop.style.opacity = String(Math.max(0, 1 + clampedClose / w).toFixed(3));
+            }
+          }
+        }
+      },
+      { capture: true, passive: true }
+    );
+
+    function finishSwipe(ev, cancelled) {
+      if (ignoringSyntheticCancel) return;
+      if (!swipe) return;
+      var s = swipe;
+      swipe = null;
+      if (!s.locked) return;
+
+      ev.stopImmediatePropagation();
+      ev.stopPropagation();
+
+      var drawer = document.querySelector('aside.app-drawer');
+      var backdrop = document.querySelector('.mobile-nav-backdrop');
+      clearInlineDrawerDrag(drawer, backdrop);
+      suppressClickUntil = Date.now() + 320;
+
+      if (cancelled) return;
+
+      var dx = s.lastX - s.x;
+      var dt = Math.max(1, Date.now() - s.t0);
+      var vx = Math.abs(dx) / dt;
+
+      if (s.kind === 'open') {
+        if (dx >= 52 || (vx > 0.35 && dx >= 24)) {
+          if (window.GoferMobileNav && typeof window.GoferMobileNav.open === 'function') {
+            window.GoferMobileNav.open();
+          } else {
+            document.documentElement.setAttribute('data-mobile-nav-open', '');
+          }
+        }
+      } else if (s.kind === 'close') {
+        if (dx <= -48 || (vx > 0.35 && dx <= -24)) {
+          if (window.GoferMobileNav && typeof window.GoferMobileNav.close === 'function') {
+            window.GoferMobileNav.close();
+          } else {
+            document.documentElement.removeAttribute('data-mobile-nav-open');
+          }
+        }
+      }
+    }
+
+    window.addEventListener('touchend', function (ev) { finishSwipe(ev, false); }, { capture: true, passive: true });
+    window.addEventListener('touchcancel', function (ev) { finishSwipe(ev, true); }, { capture: true, passive: true });
+  }
+
+  /* ========================================================================
      2. Receiving Mailbox Pill on Line 1 Immediately After Sender Name
         e.g. "Google  [● Gmail tsangym98]                      16:32"
         Lets multi-account users tell at a glance WHICH of their mailboxes
@@ -415,6 +639,7 @@
   // Apply BEFORE DOMContentLoaded so VirtualMailList measures the right root rem on first frame!
   applyDynamicViewportScale();
   patchMobileBackNavigation();
+  setupMobileDrawerSwipeGesture();
 
   function loadExpandedMap() {
     try {
