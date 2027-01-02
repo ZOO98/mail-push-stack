@@ -1737,7 +1737,9 @@
     var input = document.createElement('textarea');
     input.className = 'ios-chat-composer-input';
     input.rows = 1;
-    input.placeholder = '回复 ' + peerLabel + '…（Ctrl+Enter 发送）';
+    input.placeholder = isMobileViewport()
+      ? ('回复 ' + peerLabel + '…')
+      : ('回复 ' + peerLabel + '…（Ctrl+Enter 发送）');
 
     var sendBtn = document.createElement('button');
     sendBtn.type = 'button';
