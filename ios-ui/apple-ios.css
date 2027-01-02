@@ -2255,7 +2255,7 @@ body.ios-login-page button[type="submit"]:hover {
 /* Toggle between Chat Stage and Original Cross-Section List */
 .mail-view-thread-frame.ios-chat-mode-active > [data-thread-list],
 .mail-view-thread-frame.ios-chat-mode-active [data-thread-expand-all],
-.mail-view-thread-frame.ios-chat-mode-active [data-thread-expand-all] + span,
+.mail-view-thread-frame.ios-chat-mode-active [data-thread-count] + span,
 .mail-view-thread-frame.ios-chat-mode-active .ios-chat-hide-in-chat {
   display: none !important;
 }
@@ -2479,44 +2479,20 @@ html.dark .ios-chat-stage {
   font-size: 13px;
 }
 
-/* Inline Collapsed Quote Pill & Drawer */
-.ios-chat-quote-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 6px;
-  padding: 2px 8px;
-  border: 0;
-  border-radius: 9999px;
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-  background: rgba(120, 120, 128, 0.15);
-  color: inherit;
-  opacity: 0.82;
-}
-
-.ios-chat-row.is-me .ios-chat-quote-toggle {
-  background: rgba(255, 255, 255, 0.22);
-  color: #ffffff;
-}
-
+/* Inline Collapsed Quote Drawer (triggered from subtle meta link, keeping bubbles ultra-clean) */
 .ios-chat-quote-box {
-  margin-top: 6px;
-  padding: 6px 9px;
-  border-left: 2px solid currentColor;
-  border-radius: 6px;
+  margin-top: 5px;
+  padding: 7px 10px;
+  border-left: 2px solid var(--ios-blue);
+  border-radius: 8px;
   font-size: 12px;
   line-height: 1.45;
-  opacity: 0.78;
+  color: var(--muted-foreground);
   white-space: pre-wrap;
+  max-width: 100%;
   max-height: 220px;
   overflow-y: auto;
-  background: rgba(0, 0, 0, 0.05);
-}
-
-.ios-chat-row.is-me .ios-chat-quote-box {
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--ios-fill);
 }
 
 .ios-chat-quote-box[hidden] {

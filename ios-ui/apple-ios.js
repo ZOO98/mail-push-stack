@@ -1670,10 +1670,11 @@
 
     col.appendChild(footer);
     row.appendChild(col);
-    return { row: row, bubble: bubble, bodyEl: bodyEl };
+    return { row: row, col: col, bubble: bubble, bodyEl: bodyEl, footer: footer };
   }
 
-  function renderParsedIntoBubble(bubble, bodyEl, parsed, meta, threadFrame) {
+  function renderParsedIntoBubble(job, parsed) {
+    var bodyEl = job.bodyEl;
     bodyEl.innerHTML = '';
     if (parsed.html && parsed.text) {
       bodyEl.innerHTML = parsed.html;
@@ -1684,7 +1685,7 @@
     } else if (parsed.quoteText) {
       var hint = document.createElement('p');
       hint.style.opacity = '0.82';
-      hint.textContent = '（仅包含引用或转发内容，点下方展开查看）';
+      hint.textContent = '（仅包含引用或转发内容，点下方「引用」展开）';
       bodyEl.appendChild(hint);
     } else {
       var empty = document.createElement('p');
@@ -1696,8 +1697,8 @@
     if (parsed.quoteText) {
       var qBtn = document.createElement('button');
       qBtn.type = 'button';
-      qBtn.className = 'ios-chat-quote-toggle';
-      qBtn.textContent = '··· 显示引用';
+      qBtn.className = 'ios-chat-orig-link';
+      qBtn.textContent = '··· 引用';
       var qBox = document.createElement('div');
       qBox.className = 'ios-chat-quote-box';
       qBox.hidden = true;
@@ -1705,10 +1706,10 @@
       qBtn.addEventListener('click', function () {
         var open = qBox.hidden;
         qBox.hidden = !open;
-        qBtn.textContent = open ? '收起引用' : '··· 显示引用';
+        qBtn.textContent = open ? '收起引用' : '··· 引用';
       });
-      bubble.appendChild(qBtn);
-      bubble.appendChild(qBox);
+      job.footer.appendChild(qBtn);
+      job.col.appendChild(qBox);
     }
   }
 
@@ -1988,7 +1989,7 @@
 
       var built = buildChatBubbleRow(m, isGroupStart, threadFrame);
       messagesEl.appendChild(built.row);
-      jobs.push({ meta: m, bubble: built.bubble, bodyEl: built.bodyEl });
+      jobs.push({ meta: m, col: built.col, bubble: built.bubble, bodyEl: built.bodyEl, footer: built.footer });
     }
 
     stage.appendChild(messagesEl);
@@ -2016,7 +2017,7 @@
       var job = orderedJobs[cursor++];
       fetchChatMessageBody(job.meta.emailId).then(function (parsed) {
         if (!stage.isConnected) return;
-        renderParsedIntoBubble(job.bubble, job.bodyEl, parsed, job.meta, threadFrame);
+        renderParsedIntoBubble(job, parsed);
         doneCount++;
         if (threadFrame.classList.contains('ios-chat-mode-active') && doneCount <= orderedJobs.length) {
           messagesEl.scrollTop = messagesEl.scrollHeight;
