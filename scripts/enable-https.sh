@@ -113,7 +113,7 @@ server {
         proxy_buffering off;
 
         sub_filter_once on;
-        sub_filter '</head>' '<script src="/ios-ui/practical-init.js?v=20270102g"></script><link rel="stylesheet" href="/ios-ui/apple-ios.css?v=20270102g"><script defer src="/ios-ui/apple-ios.js?v=20270102g"></script></head>';
+        sub_filter '</head>' '<script src="/ios-ui/practical-init.js?v=20270102h"></script><link rel="stylesheet" href="/ios-ui/apple-ios.css?v=20270102h"><script defer src="/ios-ui/apple-ios.js?v=20270102h"></script></head>';
     }
 }
 EOF

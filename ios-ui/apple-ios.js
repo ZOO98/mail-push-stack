@@ -2871,42 +2871,41 @@
   function syncPracticalPickerUI() {
     var picker = document.querySelector('[data-theme-picker]');
     if (!picker) return;
-    var practicalCard = picker.querySelector('[data-theme-card="practical"]');
-    var practicalRadio = practicalCard && practicalCard.querySelector('input[name="theme_style"][data-ios-practical-radio="1"]');
+    var practicalRadio = picker.querySelector('input[name="theme_style"][data-ios-practical-radio="1"]');
+    var practicalLabel = practicalRadio && practicalRadio.closest('label');
     var practicalPrev = picker.querySelector('[data-theme-preview][data-theme="practical"]');
     var isDark = document.documentElement.classList.contains('dark');
     if (practicalPrev) {
       practicalPrev.classList.toggle('dark', isDark);
     }
-    if (!practicalCard || !practicalRadio) return;
+    if (!practicalLabel || !practicalRadio) return;
 
     var active = isPracticalActive();
-    var allCards = document.querySelectorAll('[data-theme-card]');
+    var allRadios = document.querySelectorAll('input[name="theme_style"]');
     if (active) {
-      for (var i = 0; i < allCards.length; i++) {
-        setThemeCardCheckedState(allCards[i], allCards[i] === practicalCard);
+      for (var i = 0; i < allRadios.length; i++) {
+        var lbl = allRadios[i].closest('label') || allRadios[i].parentElement;
+        setThemeCardCheckedState(lbl, allRadios[i] === practicalRadio);
       }
     } else {
-      setThemeCardCheckedState(practicalCard, false);
-      // Determine which native/custom card should be checked
+      setThemeCardCheckedState(practicalLabel, false);
       var curStyle = (typeof window.GoferSettings !== 'undefined' && typeof window.GoferSettings.get === 'function')
         ? (window.GoferSettings.get('theme_style') || 'classic')
         : (document.documentElement.getAttribute('data-theme') || 'classic');
       var curCustomId = (typeof window.GoferSettings !== 'undefined' && typeof window.GoferSettings.get === 'function')
         ? (window.GoferSettings.get('custom_theme_active') || '')
         : '';
-      for (var k = 0; k < allCards.length; k++) {
-        var c = allCards[k];
-        if (c === practicalCard) continue;
-        var r = c.querySelector('input[name="theme_style"]');
-        if (!r) continue;
+      for (var k = 0; k < allRadios.length; k++) {
+        var r = allRadios[k];
+        if (r === practicalRadio) continue;
+        var rLbl = r.closest('label') || r.parentElement;
         var shouldCheck = false;
         if (curStyle === 'custom' && curCustomId) {
           shouldCheck = r.getAttribute('data-custom-theme-id') === curCustomId;
         } else {
           shouldCheck = !r.hasAttribute('data-custom-theme-id') && r.value === curStyle;
         }
-        setThemeCardCheckedState(c, shouldCheck);
+        setThemeCardCheckedState(rLbl, shouldCheck);
       }
     }
   }
@@ -3100,20 +3099,19 @@
     setTimeout(syncPracticalPickerUI, 80);
   }
 
-  // Capture-phase click & change listeners: seamlessly synchronize shadcn-templ radio-group & "实用" card
+  // Capture-phase click & change listeners: cover ALL theme cards (Classic / Minimal / Express / Practical / Custom)
   document.addEventListener(
     'click',
     function (ev) {
       var target = ev.target;
       if (!target || !target.closest) return;
-      // Ignore top-right edit/discard pencil buttons on built-in/custom cards
       if (target.closest('[data-theme-colors-edit], [data-theme-colors-discard], [data-custom-theme-edit], [data-custom-theme-delete], button')) {
         return;
       }
-      var card = target.closest('[data-theme-card]');
-      if (!card) return;
-      var cardType = card.getAttribute('data-theme-card');
-      if (cardType === 'practical') {
+      var label = target.closest('label');
+      var radio = label && label.querySelector('input[name="theme_style"]');
+      if (!radio) return;
+      if (radio.getAttribute('data-ios-practical-radio') === '1') {
         ev.preventDefault();
         ev.stopImmediatePropagation();
         ev.stopPropagation();
@@ -3122,10 +3120,9 @@
       }
       // Clicked Classic / Minimal / Express / a Custom theme card while in Practical mode
       if (isPracticalActive()) {
-        var nativeRadio = card.querySelector('input[name="theme_style"]');
         setPracticalTheme(false);
-        if (nativeRadio && !nativeRadio.hasAttribute('data-custom-theme-id') && typeof window.GoferSettings !== 'undefined' && typeof window.GoferSettings.set === 'function') {
-          window.GoferSettings.set('theme_style', nativeRadio.value);
+        if (!radio.hasAttribute('data-custom-theme-id') && typeof window.GoferSettings !== 'undefined' && typeof window.GoferSettings.set === 'function') {
+          window.GoferSettings.set('theme_style', radio.value);
         }
         requestAnimationFrame(syncPracticalPickerUI);
         setTimeout(syncPracticalPickerUI, 80);
