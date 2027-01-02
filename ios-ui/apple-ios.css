@@ -1808,7 +1808,7 @@ body.ios-login-page button[type="submit"]:hover {
   }
 
   #mail-view[data-mail-reader] > .mail-view-frame,
-  #mail-view[data-mail-reader] .surface-paper {
+  #mail-view[data-mail-reader] > .mail-view-frame > .surface-paper:not(.mail-view-thread-toolbar):not(.mail-thread-card) {
     border-radius: 0 !important;
     border: 0 !important;
     box-shadow: none !important;
@@ -1816,6 +1816,52 @@ body.ios-login-page button[type="submit"]:hover {
     max-height: 100dvh !important;
     display: flex !important;
     flex-direction: column !important;
+  }
+
+  /* Multi-message Thread View on Mobile: NEVER stretch toolbar/cards to 100dvh! */
+  #mail-view[data-mail-reader] .mail-view-thread-frame {
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    background: var(--background) !important;
+  }
+  #mail-view[data-mail-reader] .mail-view-thread-toolbar,
+  #mail-view[data-mail-reader] .mail-view-thread-toolbar.surface-paper {
+    height: auto !important;
+    max-height: none !important;
+    flex: 0 0 auto !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  #mail-view[data-mail-reader] .mail-view-thread-toolbar .mail-view-content {
+    flex: 0 0 auto !important;
+    overflow: visible !important;
+    padding: 0.375rem 0.625rem 0.5rem !important;
+  }
+  #mail-view[data-mail-reader] .mail-thread-card,
+  #mail-view[data-mail-reader] .mail-thread-card.surface-paper {
+    height: auto !important;
+    max-height: none !important;
+    flex: 0 0 auto !important;
+    margin: 0.5rem 0.5rem 0 !important;
+    border-radius: 0.875rem !important;
+    border: 1px solid var(--ios-separator) !important;
+    box-shadow: var(--ios-shadow-card) !important;
+    overflow: visible !important;
+  }
+  #mail-view[data-mail-reader] .mail-thread-card:last-of-type {
+    margin-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #mail-view[data-mail-reader] .mail-thread-card iframe[data-email-body-frame] {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 120px !important;
+    height: auto;
+    flex: none !important;
   }
 
   /* Slim 48px Sticky Top Bar with Consolidated Actions */
@@ -2037,9 +2083,9 @@ body.ios-login-page button[type="submit"]:hover {
     display: none !important;
   }
 
-  /* Full-Height & Full-Width Email Body Iframe (Reclaims entire vertical canvas!) */
-  #mail-view[data-mail-reader] iframe[data-email-body-frame],
-  #mail-view[data-mail-reader] iframe[data-body-scroll-viewport="true"] {
+  /* Full-Height & Full-Width Email Body Iframe (Single-mail view only; thread cards auto-size above!) */
+  #mail-view[data-mail-reader] > .mail-view-frame > .surface-paper:not(.mail-thread-card) iframe[data-email-body-frame],
+  #mail-view[data-mail-reader] > .mail-view-frame > .surface-paper:not(.mail-thread-card) iframe[data-body-scroll-viewport="true"] {
     width: 100% !important;
     max-width: 100% !important;
     flex: 1 1 auto !important;
