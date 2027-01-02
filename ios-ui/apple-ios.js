@@ -1134,8 +1134,9 @@
       });
     }
 
-    // Reparent Gofer's native Translate & Remote-Image controls from body-tools into slim topbar!
-    var bodyTools = frame.querySelector('.mail-view-body-tools');
+    // Reparent Gofer's native Translate & Remote-Image controls from body-tools into slim topbar (single-mail view only!)
+    var isThreadView = Boolean(frame.querySelector('.mail-view-thread-frame'));
+    var bodyTools = isThreadView ? null : frame.querySelector('.mail-view-body-tools');
     var cycleThemeBtn = null;
     if (bodyTools) {
       var remoteBanner = bodyTools.querySelector('[data-remote-content-banner]');
@@ -1162,8 +1163,18 @@
     replyTopBtn.addEventListener('click', function (ev) {
       ev.preventDefault();
       ev.stopPropagation();
+      var chatInput = frame.querySelector('.mail-view-thread-frame.ios-chat-mode-active .ios-chat-composer-input');
+      if (chatInput) {
+        chatInput.focus();
+        return;
+      }
       var target = findReplyBarButton('reply');
-      if (target) target.click();
+      if (target) {
+        target.click();
+      } else if (typeof window.handleReply === 'function') {
+        var anchor = frame.querySelector('[data-thread-reply-data]');
+        window.handleReply(anchor, 'reply');
+      }
     });
     var backBtn = actions.querySelector('.mobile-back-button');
     if (backBtn && backBtn.nextSibling) {
@@ -1213,10 +1224,12 @@
     addMenuItem(replyAllIconSvg(), '全部回复', function () {
       var t = findReplyBarButton('reply-all');
       if (t) t.click();
+      else if (typeof window.handleReply === 'function') window.handleReply(frame.querySelector('[data-thread-reply-data]'), 'reply-all');
     });
     addMenuItem(forwardIconSvg(), '转发邮件', function () {
       var t = findReplyBarButton('forward');
       if (t) t.click();
+      else if (typeof window.handleReply === 'function') window.handleReply(frame.querySelector('[data-thread-reply-data]'), 'forward');
     });
 
     if (cycleThemeBtn) {
@@ -1246,6 +1259,762 @@
     });
   }
 
+  /* ========================================================================
+     Chat Conversation Window Engine for Multi-Message Email Threads
+     - Auto-activates whenever a thread has >= 2 messages (replies present)
+     - 1-click Segmented Switcher ("对话" | "原文") preserves original cross-section
+     - Strips quoted history via Gofer's native <span data-gofer-quote-start>
+       plus fallback parsers (QQ Mail / Gmail / Outlook / Chinese & English quotes)
+     - Bottom iMessage-style quick-reply composer calling Gofer's native /compose
+     ======================================================================== */
+  var chatBodyCache = new Map();
+  var chatModePrefByThread = new Map();
+  var CHAT_CACHE_MAX = 120;
+
+  function chatBubbleIconSvg() {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
+  }
+
+  function docOriginalIconSvg() {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>';
+  }
+
+  function sendArrowIconSvg() {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>';
+  }
+
+  function expandComposerIconSvg() {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>';
+  }
+
+  function escapeChatHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function isSentFolderName(folder) {
+    var f = String(folder || '').trim().toLowerCase();
+    return f === 'sent' || f === '已发送' || f === '已发邮件' || f === 'sent mail' || f === 'sent messages' || f === 'sent items';
+  }
+
+  function extractThreadCardMeta(card) {
+    var emailId = card.getAttribute('data-thread-card') || '';
+    var avatarEl = card.querySelector('[data-contact-avatar]');
+    var fromEmail = (avatarEl && avatarEl.getAttribute('data-avatar-email')) || '';
+    var avatarImg = avatarEl ? avatarEl.querySelector('img') : null;
+    var avatarImgSrc = avatarImg ? avatarImg.getAttribute('src') || '' : '';
+    var avatarFallbackEl = avatarEl ? avatarEl.querySelector('[data-avatar-fallback]') : null;
+    var avatarInitials = avatarFallbackEl ? avatarFallbackEl.textContent.trim() : (fromEmail ? fromEmail.slice(0, 2).toUpperCase() : '?');
+
+    var fromField = card.querySelector('[data-mail-field="from"]:not(.mail-view-field-label)');
+    var senderName = '';
+    if (fromField) {
+      var nameSpan = fromField.querySelector('span:first-child');
+      senderName = (nameSpan ? nameSpan.textContent : fromField.textContent).trim();
+    }
+    if (!senderName) senderName = fromEmail || '发件人';
+
+    var folderChip = card.querySelector('[data-mail-field="folder"]:not(.mail-view-field-label)');
+    var folderName = folderChip ? folderChip.textContent.trim() : '';
+
+    var dateField = card.querySelector('[data-mail-field="date"]:not(.mail-view-field-label)');
+    var dateText = dateField ? dateField.textContent.trim() : '';
+
+    var isCurrent = Boolean(card.querySelector('.mail-view-current-marker'));
+    var isMe = isSentFolderName(folderName);
+
+    var replyDataEl = card.querySelector('[data-thread-reply-data]');
+    var accountId = (replyDataEl && replyDataEl.getAttribute('data-account-id')) || '';
+
+    // Collect attachment links if present on the card
+    var attachments = [];
+    var seenHref = {};
+    var attLinks = card.querySelectorAll('a[href*="/attachment"], a[download]');
+    for (var i = 0; i < attLinks.length; i++) {
+      var a = attLinks[i];
+      var href = a.getAttribute('href') || '';
+      if (!href || seenHref[href]) continue;
+      seenHref[href] = true;
+      var label = (a.textContent || '').replace(/\s+/g, ' ').trim() || '附件';
+      attachments.push({ href: href, label: label.slice(0, 48) });
+    }
+
+    return {
+      emailId: emailId,
+      card: card,
+      fromEmail: fromEmail,
+      senderName: senderName,
+      avatarImgSrc: avatarImgSrc,
+      avatarInitials: avatarInitials,
+      folderName: folderName,
+      dateText: dateText,
+      isCurrent: isCurrent,
+      isMe: isMe,
+      accountId: accountId,
+      replyDataEl: replyDataEl,
+      attachments: attachments,
+    };
+  }
+
+  function trimTrailingEmptyNodes(root) {
+    while (root.lastChild) {
+      var n = root.lastChild;
+      if (n.nodeType === 3 && !n.nodeValue.trim()) {
+        root.removeChild(n);
+      } else if (n.nodeType === 1 && (n.tagName === 'BR' || (!n.textContent.trim() && !n.querySelector('img,table,hr')))) {
+        root.removeChild(n);
+      } else {
+        break;
+      }
+    }
+    while (root.firstChild) {
+      var f = root.firstChild;
+      if (f.nodeType === 3 && !f.nodeValue.trim()) {
+        root.removeChild(f);
+      } else if (f.nodeType === 1 && (f.tagName === 'BR' || (!f.textContent.trim() && !f.querySelector('img,table,hr')))) {
+        root.removeChild(f);
+      } else {
+        break;
+      }
+    }
+  }
+
+  function removeFollowingSiblingsAndAscend(node, stopRoot, collectedQuotes) {
+    var cur = node;
+    while (cur && cur !== stopRoot) {
+      var parent = cur.parentNode;
+      if (!parent) break;
+      var sib = cur;
+      while (sib) {
+        var next = sib.nextSibling;
+        if (sib.textContent && sib.textContent.trim()) {
+          collectedQuotes.push(sib.textContent.trim());
+        }
+        parent.removeChild(sib);
+        sib = next;
+      }
+      cur = parent.nextSibling;
+      // Only remove siblings of ancestors after the cut node
+      while (cur) {
+        var nextAnc = cur.nextSibling;
+        if (cur.textContent && cur.textContent.trim()) {
+          collectedQuotes.push(cur.textContent.trim());
+        }
+        if (cur.parentNode) cur.parentNode.removeChild(cur);
+        cur = nextAnc;
+      }
+      break;
+    }
+  }
+
+  function parseAndStripEmailBody(rawHtml) {
+    var parser = new DOMParser();
+    var doc = parser.parseFromString(rawHtml || '', 'text/html');
+    var body = doc.body;
+    if (!body) return { html: '', text: '', quoteText: '' };
+
+    // Remove non-content elements
+    var bad = body.querySelectorAll('script, style, link, meta, iframe, object, embed, form');
+    for (var i = 0; i < bad.length; i++) bad[i].remove();
+
+    var quoteParts = [];
+
+    // 1) Native Gofer quote marker: <span data-gofer-quote-start></span>
+    var goferMarker = body.querySelector('[data-gofer-quote-start]');
+    if (goferMarker) {
+      removeFollowingSiblingsAndAscend(goferMarker, body, quoteParts);
+    }
+
+    // 2) Standard client quote blocks (Gmail / Yahoo / Outlook / blockquote)
+    var qSelectors = '.gmail_quote, .gmail_extra, .yahoo_quoted, #divRplyFwdMsg, blockquote';
+    var qNodes = body.querySelectorAll(qSelectors);
+    for (var q = 0; q < qNodes.length; q++) {
+      var qn = qNodes[q];
+      if (!qn.isConnected) continue;
+      // Also remove immediately preceding "On ... wrote:" / "于 ... 写道：" header paragraph
+      var prev = qn.previousElementSibling;
+      if (prev && /(?:写道|wrote|原始邮件|回复的原邮件|Original Message)/i.test(prev.textContent || '') && (prev.textContent || '').length < 220) {
+        quoteParts.push(prev.textContent.trim());
+        prev.remove();
+      }
+      if (qn.textContent && qn.textContent.trim()) quoteParts.push(qn.textContent.trim());
+      qn.remove();
+    }
+
+    // 3) Fallback QQ Mail / 163 / Chinese inline quote dividers & signature tables
+    var quoteLineRegex = /(?:^|\n)\s*(?:----\s*回复的原邮件\s*----|---\s*原始邮件\s---|-----\s*Original Message\s*-----|在\s*20\d{2}[\/\-年].{2,60}写道[:：]|于\s*20\d{2}[\/\-年].{2,60}写道[:：]|On\s+.{5,80}\bwrote:)/i;
+    var qqSigRegex = /邮箱[:：]\s*[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/;
+
+    // Remove QQ signature card containers (usually a div/table containing "邮箱：xxx@xxx")
+    var tables = body.querySelectorAll('table, div');
+    for (var ti = 0; ti < tables.length; ti++) {
+      var el = tables[ti];
+      if (!el.isConnected || el === body) continue;
+      var ttxt = (el.textContent || '').trim();
+      if (ttxt.length > 0 && ttxt.length < 180 && qqSigRegex.test(ttxt) && !el.querySelector('p')) {
+        // Check if this is purely a signature card (mostly email + name)
+        var stripped = ttxt.replace(qqSigRegex, '').replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/g, '').trim();
+        if (stripped.length < 36) {
+          quoteParts.push(ttxt);
+          el.remove();
+        }
+      }
+    }
+
+    // Cut at inline text quote divider (e.g. "你好呀 在 2027/1/1 19:12, ... 写道: > 你好")
+    var walker = doc.createTreeWalker(body, NodeFilter.SHOW_TEXT, null);
+    var textNodes = [];
+    var tn;
+    while ((tn = walker.nextNode())) textNodes.push(tn);
+    for (var ni = 0; ni < textNodes.length; ni++) {
+      var node = textNodes[ni];
+      if (!node.isConnected) continue;
+      var val = node.nodeValue || '';
+      var m = val.match(quoteLineRegex);
+      if (m && typeof m.index === 'number') {
+        var before = val.slice(0, m.index);
+        var after = val.slice(m.index).trim();
+        if (after) quoteParts.push(after);
+        node.nodeValue = before;
+        // Remove all following siblings after this text node
+        if (node.nextSibling) {
+          removeFollowingSiblingsAndAscend(node.nextSibling, body, quoteParts);
+        }
+        break;
+      }
+    }
+
+    // 4) Sanitize attributes & normalize links/images
+    var allEls = body.querySelectorAll('*');
+    for (var ai = 0; ai < allEls.length; ai++) {
+      var item = allEls[ai];
+      var attrs = Array.from(item.attributes);
+      for (var bi = 0; bi < attrs.length; bi++) {
+        var aname = attrs[bi].name.toLowerCase();
+        var aval = attrs[bi].value || '';
+        if (aname.indexOf('on') === 0 || aname === 'style' || aname === 'class' || aname === 'width' || aname === 'height' || aname === 'bgcolor') {
+          item.removeAttribute(attrs[bi].name);
+        } else if ((aname === 'href' || aname === 'src') && /^\s*javascript:/i.test(aval)) {
+          item.removeAttribute(attrs[bi].name);
+        }
+      }
+      if (item.tagName === 'A' && item.getAttribute('href')) {
+        item.setAttribute('target', '_blank');
+        item.setAttribute('rel', 'noopener noreferrer');
+      }
+    }
+
+    trimTrailingEmptyNodes(body);
+
+    var cleanText = (body.textContent || '').replace(/\s+/g, ' ').trim();
+    var cleanHtml = body.innerHTML.trim();
+    var quoteText = quoteParts.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    return { html: cleanHtml, text: cleanText, quoteText: quoteText };
+  }
+
+  function fetchChatMessageBody(emailId) {
+    if (chatBodyCache.has(emailId)) {
+      return Promise.resolve(chatBodyCache.get(emailId));
+    }
+    return fetch('/email/' + encodeURIComponent(emailId) + '/body', { credentials: 'same-origin' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text();
+      })
+      .then(function (raw) {
+        var parsed = parseAndStripEmailBody(raw);
+        if (chatBodyCache.size >= CHAT_CACHE_MAX) {
+          var firstKey = chatBodyCache.keys().next().value;
+          if (firstKey) chatBodyCache.delete(firstKey);
+        }
+        chatBodyCache.set(emailId, parsed);
+        return parsed;
+      })
+      .catch(function () {
+        return { html: '', text: '', quoteText: '', failed: true };
+      });
+  }
+
+  function switchThreadMode(threadFrame, mode, focusEmailId) {
+    var threadKey = threadFrame.getAttribute('data-ios-thread-key') || 'default';
+    chatModePrefByThread.set(threadKey, mode);
+
+    var isChat = mode === 'chat';
+    threadFrame.classList.toggle('ios-chat-mode-active', isChat);
+
+    var sw = threadFrame.querySelector('.ios-thread-mode-switch');
+    if (sw) {
+      var btns = sw.querySelectorAll('.ios-thread-mode-btn');
+      for (var i = 0; i < btns.length; i++) {
+        var active = btns[i].getAttribute('data-mode') === mode;
+        btns[i].classList.toggle('is-active', active);
+        btns[i].setAttribute('aria-pressed', active ? 'true' : 'false');
+      }
+    }
+
+    if (isChat) {
+      var msgBox = threadFrame.querySelector('.ios-chat-messages');
+      if (msgBox) {
+        requestAnimationFrame(function () {
+          msgBox.scrollTop = msgBox.scrollHeight;
+        });
+      }
+    } else if (focusEmailId) {
+      var targetCard = threadFrame.querySelector('.mail-thread-card[data-thread-card="' + focusEmailId + '"]');
+      if (targetCard) {
+        var det = targetCard.querySelector('details');
+        if (det && !det.open) det.open = true;
+        requestAnimationFrame(function () {
+          targetCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      }
+    }
+  }
+
+  function buildChatBubbleRow(meta, isGroupStart, threadFrame) {
+    var row = document.createElement('div');
+    row.className = 'ios-chat-row ' + (meta.isMe ? 'is-me' : 'is-them') + (isGroupStart ? ' is-group-start' : '');
+    row.setAttribute('data-chat-email-id', meta.emailId);
+
+    if (!meta.isMe) {
+      var avCol = document.createElement('div');
+      avCol.className = 'ios-chat-avatar-col';
+      if (isGroupStart) {
+        var av = document.createElement('div');
+        av.className = 'ios-chat-avatar';
+        if (meta.avatarImgSrc) {
+          var img = document.createElement('img');
+          img.src = meta.avatarImgSrc;
+          img.alt = meta.senderName;
+          av.appendChild(img);
+        } else {
+          av.textContent = meta.avatarInitials || '?';
+        }
+        avCol.appendChild(av);
+      }
+      row.appendChild(avCol);
+    }
+
+    var col = document.createElement('div');
+    col.className = 'ios-chat-bubble-col';
+
+    if (!meta.isMe && isGroupStart) {
+      var nameEl = document.createElement('div');
+      nameEl.className = 'ios-chat-sender-name';
+      nameEl.textContent = meta.senderName;
+      col.appendChild(nameEl);
+    }
+
+    var bubble = document.createElement('div');
+    bubble.className = 'ios-chat-bubble';
+
+    var bodyEl = document.createElement('div');
+    bodyEl.className = 'ios-chat-body';
+    bodyEl.innerHTML = '<span class="ios-chat-loading">正在加载消息…</span>';
+    bubble.appendChild(bodyEl);
+
+    if (meta.attachments && meta.attachments.length) {
+      var attWrap = document.createElement('div');
+      attWrap.className = 'ios-chat-attachments';
+      for (var i = 0; i < meta.attachments.length; i++) {
+        var att = meta.attachments[i];
+        var link = document.createElement('a');
+        link.className = 'ios-chat-attach-chip';
+        link.href = att.href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = '📎 ' + att.label;
+        attWrap.appendChild(link);
+      }
+      bubble.appendChild(attWrap);
+    }
+
+    col.appendChild(bubble);
+
+    var footer = document.createElement('div');
+    footer.className = 'ios-chat-meta';
+    var timeShort = meta.dateText ? meta.dateText.replace(/^\d{4}年/, '') : '';
+    var timeSpan = document.createElement('span');
+    timeSpan.textContent = timeShort;
+    footer.appendChild(timeSpan);
+
+    var origBtn = document.createElement('button');
+    origBtn.type = 'button';
+    origBtn.className = 'ios-chat-orig-link';
+    origBtn.textContent = '原文 ↗';
+    origBtn.title = '切换到原始邮件横截面并定位到此封邮件';
+    origBtn.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      switchThreadMode(threadFrame, 'original', meta.emailId);
+    });
+    footer.appendChild(origBtn);
+
+    col.appendChild(footer);
+    row.appendChild(col);
+    return { row: row, bubble: bubble, bodyEl: bodyEl };
+  }
+
+  function renderParsedIntoBubble(bubble, bodyEl, parsed, meta, threadFrame) {
+    bodyEl.innerHTML = '';
+    if (parsed.html && parsed.text) {
+      bodyEl.innerHTML = parsed.html;
+    } else if (parsed.text) {
+      var p = document.createElement('p');
+      p.textContent = parsed.text;
+      bodyEl.appendChild(p);
+    } else if (parsed.quoteText) {
+      var hint = document.createElement('p');
+      hint.style.opacity = '0.82';
+      hint.textContent = '（仅包含引用或转发内容，点下方展开查看）';
+      bodyEl.appendChild(hint);
+    } else {
+      var empty = document.createElement('p');
+      empty.style.opacity = '0.78';
+      empty.textContent = parsed.failed ? '正文加载失败，请点「原文 ↗」查看' : '（无纯文本正文，可点「原文 ↗」查看完整排版）';
+      bodyEl.appendChild(empty);
+    }
+
+    if (parsed.quoteText) {
+      var qBtn = document.createElement('button');
+      qBtn.type = 'button';
+      qBtn.className = 'ios-chat-quote-toggle';
+      qBtn.textContent = '··· 显示引用';
+      var qBox = document.createElement('div');
+      qBox.className = 'ios-chat-quote-box';
+      qBox.hidden = true;
+      qBox.textContent = parsed.quoteText.slice(0, 2000) + (parsed.quoteText.length > 2000 ? '\n…（更多内容请切「原文 ↗」查看）' : '');
+      qBtn.addEventListener('click', function () {
+        var open = qBox.hidden;
+        qBox.hidden = !open;
+        qBtn.textContent = open ? '收起引用' : '··· 显示引用';
+      });
+      bubble.appendChild(qBtn);
+      bubble.appendChild(qBox);
+    }
+  }
+
+  function createChatComposer(threadFrame, chronologicalMetas, messagesEl) {
+    // Choose reply target: prefer latest received message so To is counterparty; fallback to latest message
+    var replyTarget = chronologicalMetas[chronologicalMetas.length - 1];
+    for (var i = chronologicalMetas.length - 1; i >= 0; i--) {
+      if (!chronologicalMetas[i].isMe) {
+        replyTarget = chronologicalMetas[i];
+        break;
+      }
+    }
+
+    var peerLabel = replyTarget && !replyTarget.isMe ? replyTarget.senderName : '会话';
+    var composer = document.createElement('div');
+    composer.className = 'ios-chat-composer';
+
+    var fullBtn = document.createElement('button');
+    fullBtn.type = 'button';
+    fullBtn.className = 'ios-chat-composer-full-btn';
+    fullBtn.title = '打开完整编辑器（添加附件/抄送/富文本）';
+    fullBtn.setAttribute('aria-label', '完整编辑器');
+    fullBtn.innerHTML = expandComposerIconSvg();
+
+    var input = document.createElement('textarea');
+    input.className = 'ios-chat-composer-input';
+    input.rows = 1;
+    input.placeholder = '回复 ' + peerLabel + '…（Ctrl+Enter 发送）';
+
+    var sendBtn = document.createElement('button');
+    sendBtn.type = 'button';
+    sendBtn.className = 'ios-chat-composer-send-btn';
+    sendBtn.title = '立即发送回复';
+    sendBtn.setAttribute('aria-label', '发送');
+    sendBtn.disabled = true;
+    sendBtn.innerHTML = sendArrowIconSvg();
+
+    function autoGrow() {
+      input.style.height = 'auto';
+      input.style.height = Math.min(120, Math.max(36, input.scrollHeight)) + 'px';
+      sendBtn.disabled = !input.value.trim();
+    }
+    input.addEventListener('input', autoGrow);
+
+    function fetchReplySource() {
+      var anchor = replyTarget && replyTarget.replyDataEl;
+      var url = '/api/compose/source?email_id=' + encodeURIComponent(replyTarget.emailId);
+      if (anchor && typeof window.composeSourceURL === 'function') {
+        url = window.composeSourceURL(anchor);
+      }
+      return fetch(url, { credentials: 'same-origin' }).then(function (r) {
+        if (!r.ok) throw new Error('获取回复上下文失败');
+        return r.json();
+      });
+    }
+
+    fullBtn.addEventListener('click', function () {
+      var draftText = input.value.trim();
+      if (typeof window.openComposePrefill === 'function' && typeof window.composeValuesFromSource === 'function') {
+        fetchReplySource()
+          .then(function (src) {
+            var vals = window.composeValuesFromSource(src, 'reply');
+            if (!vals.to && src.to) vals.to = src.to;
+            if (draftText) {
+              vals.body = draftText + '\n\n' + (vals.body || '');
+              if (vals.html_body) {
+                vals.html_body = '<p>' + escapeChatHtml(draftText).replace(/\n/g, '<br>') + '</p>' + vals.html_body;
+              }
+            }
+            window.openComposePrefill(vals, 'reply');
+          })
+          .catch(function () {
+            if (typeof window.handleReply === 'function') {
+              window.handleReply(replyTarget && replyTarget.replyDataEl, 'reply');
+            }
+          });
+      } else if (typeof window.handleReply === 'function') {
+        window.handleReply(replyTarget && replyTarget.replyDataEl, 'reply');
+      }
+    });
+
+    var sending = false;
+    function sendQuickReply() {
+      var text = input.value.trim();
+      if (!text || sending) return;
+      sending = true;
+      sendBtn.disabled = true;
+      input.disabled = true;
+
+      // Append optimistic blue bubble right away
+      var optRow = document.createElement('div');
+      optRow.className = 'ios-chat-row is-me is-group-start is-optimistic';
+      optRow.innerHTML =
+        '<div class="ios-chat-bubble-col">' +
+          '<div class="ios-chat-bubble"><div class="ios-chat-body"><p>' + escapeChatHtml(text).replace(/\n/g, '<br>') + '</p></div></div>' +
+          '<div class="ios-chat-meta"><span data-opt-status>发送中…</span></div>' +
+        '</div>';
+      messagesEl.appendChild(optRow);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+
+      fetchReplySource()
+        .then(function (src) {
+          var vals = typeof window.composeValuesFromSource === 'function'
+            ? window.composeValuesFromSource(src, 'reply')
+            : {
+                account_id: src.account_id || replyTarget.accountId || '',
+                identity_id: src.identity_id || '',
+                source_email_id: String(src.email_id || replyTarget.emailId || ''),
+                to: src.from_email || '',
+                cc: '',
+                bcc: '',
+                subject: /^(Re:|回复[:：])/i.test(src.subject || '') ? src.subject : 'Re: ' + (src.subject || ''),
+                body: '',
+                html_body: '',
+                compose_format: 'plain',
+                compose_mode: 'reply',
+                in_reply_to: src.message_id || '',
+                references: src.references || src.message_id || '',
+              };
+
+          if (!vals.to && src.to) vals.to = src.to;
+          if (!vals.to && src.from_email) vals.to = src.from_email;
+
+          var htmlReply = '<p>' + escapeChatHtml(text).replace(/\n/g, '<br>') + '</p>';
+          vals.body = text + (vals.body ? '\n\n' + vals.body : '');
+          if (vals.compose_format === 'html' || vals.html_body) {
+            vals.html_body = htmlReply + (vals.html_body || '');
+          }
+
+          var params = new URLSearchParams();
+          var keys = ['account_id', 'identity_id', 'one_time_from', 'from_name', 'from_email', 'send_via', 'draft_id', 'source_email_id', 'to', 'cc', 'bcc', 'subject', 'body', 'html_body', 'compose_format', 'compose_mode', 'in_reply_to', 'references'];
+          for (var ki = 0; ki < keys.length; ki++) {
+            var k = keys[ki];
+            if (vals[k] !== undefined && vals[k] !== null) {
+              params.append(k, String(vals[k]));
+            }
+          }
+
+          if (typeof window.showSendStatus === 'function') {
+            window.showSendStatus('sending', '正在发送…');
+          }
+
+          return fetch('/compose', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: params.toString(),
+          }).then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (j) {
+              if (!r.ok) throw new Error((j && j.error) || '发送失败 (HTTP ' + r.status + ')');
+              return j;
+            });
+          });
+        })
+        .then(function (resp) {
+          input.value = '';
+          autoGrow();
+          optRow.classList.remove('is-optimistic');
+          var stEl = optRow.querySelector('[data-opt-status]');
+          if (stEl) stEl.textContent = '刚刚 · 已发送';
+          if (resp && resp.send_id && typeof window.startOutgoingSendPolling === 'function') {
+            window.startOutgoingSendPolling(resp.send_id);
+            if (typeof window.fetchOutgoingSendStatus === 'function') {
+              window.fetchOutgoingSendStatus(resp.send_id).catch(function () {});
+            }
+          } else if (typeof window.showSendStatus === 'function') {
+            window.showSendStatus('sent', '已发送');
+          }
+        })
+        .catch(function (err) {
+          optRow.remove();
+          if (typeof window.showSendStatus === 'function') {
+            window.showSendStatus('failed', (err && err.message) || '发送失败');
+          } else {
+            alert((err && err.message) || '发送失败');
+          }
+        })
+        .finally(function () {
+          sending = false;
+          input.disabled = false;
+          autoGrow();
+          input.focus();
+        });
+    }
+
+    sendBtn.addEventListener('click', sendQuickReply);
+    input.addEventListener('keydown', function (ev) {
+      if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
+        ev.preventDefault();
+        sendQuickReply();
+      }
+    });
+
+    composer.appendChild(fullBtn);
+    composer.appendChild(input);
+    composer.appendChild(sendBtn);
+    return composer;
+  }
+
+  function enhanceThreadChatView() {
+    var mailView = document.getElementById('mail-view');
+    if (!mailView) return;
+    var threadFrame = mailView.querySelector('.mail-view-thread-frame');
+    if (!threadFrame) return;
+
+    var cards = Array.from(threadFrame.querySelectorAll('.mail-thread-card[data-thread-card]'));
+    // Only auto-enable chat conversation mode when replies exist (>= 2 messages)
+    if (cards.length < 2) return;
+
+    var threadKey = cards.map(function (c) { return c.getAttribute('data-thread-card'); }).join(',');
+    if (threadFrame.getAttribute('data-ios-chat-built') === threadKey) return;
+    threadFrame.setAttribute('data-ios-chat-built', threadKey);
+    threadFrame.setAttribute('data-ios-thread-key', threadKey);
+
+    // 1. Mount Apple Segmented Switcher ("对话" | "原文") into thread header bar
+    var oldSw = threadFrame.querySelector('.ios-thread-mode-switch');
+    if (oldSw) oldSw.remove();
+
+    var sw = document.createElement('div');
+    sw.className = 'ios-thread-mode-switch';
+    sw.setAttribute('role', 'group');
+    sw.setAttribute('aria-label', '视图模式切换');
+
+    var btnChat = document.createElement('button');
+    btnChat.type = 'button';
+    btnChat.className = 'ios-thread-mode-btn is-active';
+    btnChat.setAttribute('data-mode', 'chat');
+    btnChat.innerHTML = chatBubbleIconSvg() + '<span>对话</span>';
+
+    var btnOrig = document.createElement('button');
+    btnOrig.type = 'button';
+    btnOrig.className = 'ios-thread-mode-btn';
+    btnOrig.setAttribute('data-mode', 'original');
+    btnOrig.innerHTML = docOriginalIconSvg() + '<span>原文</span>';
+
+    btnChat.addEventListener('click', function () { switchThreadMode(threadFrame, 'chat'); });
+    btnOrig.addEventListener('click', function () { switchThreadMode(threadFrame, 'original'); });
+    sw.appendChild(btnChat);
+    sw.appendChild(btnOrig);
+
+    var countEl = threadFrame.querySelector('[data-thread-count]');
+    var headerBar = (countEl && countEl.parentElement) || threadFrame.querySelector('.mail-view-thread-toolbar .mail-view-content');
+    if (headerBar) {
+      headerBar.appendChild(sw);
+    }
+
+    // 2. Build Chat Stage (oldest at top -> newest at bottom)
+    var oldStage = threadFrame.querySelector('.ios-chat-stage');
+    if (oldStage) oldStage.remove();
+
+    var stage = document.createElement('div');
+    stage.className = 'ios-chat-stage';
+
+    var messagesEl = document.createElement('div');
+    messagesEl.className = 'ios-chat-messages';
+
+    var metas = cards.map(extractThreadCardMeta).reverse();
+    var lastDayKey = '';
+    var lastSenderKey = '';
+    var jobs = [];
+
+    for (var i = 0; i < metas.length; i++) {
+      var m = metas[i];
+      var dayMatch = (m.dateText || '').match(/^\d{4}年\d{1,2}月\d{1,2}日(?:\s*周.)?/);
+      var dayKey = dayMatch ? dayMatch[0] : (m.dateText || '').slice(0, 12);
+      if (dayKey && dayKey !== lastDayKey) {
+        var divEl = document.createElement('div');
+        divEl.className = 'ios-chat-time-divider';
+        divEl.textContent = m.dateText || dayKey;
+        messagesEl.appendChild(divEl);
+        lastDayKey = dayKey;
+        lastSenderKey = '';
+      }
+      var senderKey = (m.isMe ? 'ME:' : 'THEM:') + (m.fromEmail || m.senderName);
+      var isGroupStart = senderKey !== lastSenderKey;
+      lastSenderKey = senderKey;
+
+      var built = buildChatBubbleRow(m, isGroupStart, threadFrame);
+      messagesEl.appendChild(built.row);
+      jobs.push({ meta: m, bubble: built.bubble, bodyEl: built.bodyEl });
+    }
+
+    stage.appendChild(messagesEl);
+    stage.appendChild(createChatComposer(threadFrame, metas, messagesEl));
+
+    var threadList = threadFrame.querySelector('[data-thread-list]');
+    if (threadList && threadList.parentNode) {
+      threadList.parentNode.insertBefore(stage, threadList);
+    } else {
+      threadFrame.appendChild(stage);
+    }
+
+    // 3. Auto-activate Chat Mode (unless user manually chose Original for this thread)
+    var savedMode = chatModePrefByThread.get(threadKey) || 'chat';
+    switchThreadMode(threadFrame, savedMode);
+
+    // 4. Concurrently load & strip bodies (newest first so bottom visible messages appear instantly!)
+    var orderedJobs = jobs.slice().reverse();
+    var cursor = 0;
+    var concurrency = 4;
+    var doneCount = 0;
+
+    function runNext() {
+      if (cursor >= orderedJobs.length) return;
+      var job = orderedJobs[cursor++];
+      fetchChatMessageBody(job.meta.emailId).then(function (parsed) {
+        if (!stage.isConnected) return;
+        renderParsedIntoBubble(job.bubble, job.bodyEl, parsed, job.meta, threadFrame);
+        doneCount++;
+        if (threadFrame.classList.contains('ios-chat-mode-active') && doneCount <= orderedJobs.length) {
+          messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
+        runNext();
+      });
+    }
+
+    for (var w = 0; w < Math.min(concurrency, orderedJobs.length); w++) {
+      runNext();
+    }
+  }
+
   var mailViewObserver = null;
   function observeMailViewMutations() {
     var mv = document.getElementById('mail-view');
@@ -1255,7 +2024,10 @@
       try { mailViewObserver.disconnect(); } catch (e) {}
     }
     mailViewObserver = new MutationObserver(function () {
-      requestAnimationFrame(enhanceMobileMailReader);
+      requestAnimationFrame(function () {
+        enhanceMobileMailReader();
+        enhanceThreadChatView();
+      });
     });
     mailViewObserver.observe(mv, { childList: true, subtree: false });
   }
@@ -1925,6 +2697,7 @@
     enhanceSidebarAccounts();
     observeSidebarMutations();
     enhanceMobileMailReader();
+    enhanceThreadChatView();
     observeMailViewMutations();
     ensureVirtualListPatched();
     enhanceMailCardsIn(document.getElementById('mail-list-scroll') || document);
@@ -1981,6 +2754,7 @@
       mountThemeToggle();
       mountMarkAllReadButton();
       enhanceMobileMailReader();
+      enhanceThreadChatView();
       observeMailViewMutations();
       syncThemeColor();
       if (needSidebar) {

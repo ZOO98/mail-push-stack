@@ -2193,3 +2193,497 @@ body.ios-login-page button[type="submit"]:hover {
     stroke-width: 1.9;
   }
 }
+
+/* ==========================================================================
+   6. CHAT CONVERSATION MODE FOR MULTI-MESSAGE THREADS (Desktop + Mobile)
+   Inspired by Apple iMessage, Delta Chat, Spike & Thunderbird Chat View:
+   - Auto-activates on threads with >= 2 messages; 1-tap toggle to 原文横截面
+   - Chronological bubble stream (oldest top -> newest bottom)
+   - Right-aligned Apple Blue bubbles (Sent/Me) vs Left-aligned card bubbles
+   - Surgical quote & signature stripping with inline "··· 引用" disclosure
+   - Bottom iMessage-style quick-reply composer bar
+   ========================================================================== */
+
+/* Segmented Mode Switcher Pill (对话 | 原文) */
+.ios-thread-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  margin-left: auto;
+  border-radius: 9px;
+  background: var(--ios-fill);
+  flex-shrink: 0;
+}
+
+.ios-thread-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.ios-thread-mode-btn svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.ios-thread-mode-btn.is-active {
+  background: var(--ios-seg-thumb);
+  color: var(--foreground);
+  font-weight: 600;
+  box-shadow: var(--ios-shadow-pill);
+}
+
+.ios-thread-mode-btn:not(.is-active):hover {
+  color: var(--foreground);
+}
+
+/* Toggle between Chat Stage and Original Cross-Section List */
+.mail-view-thread-frame.ios-chat-mode-active > [data-thread-list],
+.mail-view-thread-frame.ios-chat-mode-active [data-thread-expand-all],
+.mail-view-thread-frame.ios-chat-mode-active [data-thread-expand-all] + span,
+.mail-view-thread-frame.ios-chat-mode-active .ios-chat-hide-in-chat {
+  display: none !important;
+}
+
+.mail-view-thread-frame:not(.ios-chat-mode-active) > .ios-chat-stage {
+  display: none !important;
+}
+
+.mail-view-thread-frame.ios-chat-mode-active {
+  overflow: hidden !important;
+}
+
+/* Chat Stage Container */
+.ios-chat-stage {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: var(--background);
+  position: relative;
+}
+
+html.dark .ios-chat-stage {
+  background: #0b0b0d;
+}
+
+.ios-chat-messages {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: 14px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Centered Time Divider Pill */
+.ios-chat-time-divider {
+  align-self: center;
+  margin: 12px 0 8px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  background: var(--ios-fill);
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.ios-chat-time-divider:first-child {
+  margin-top: 2px;
+}
+
+/* Message Row */
+.ios-chat-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: 100%;
+  margin-top: 2px;
+}
+
+.ios-chat-row.is-group-start {
+  margin-top: 10px;
+}
+
+.ios-chat-row.is-me {
+  justify-content: flex-end;
+}
+
+.ios-chat-row.is-them {
+  justify-content: flex-start;
+}
+
+/* Avatar (shown on incoming messages at group start) */
+.ios-chat-avatar-col {
+  width: 30px;
+  min-width: 30px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.ios-chat-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffffff;
+  background: linear-gradient(145deg, #5e72e4, #3b82f6);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+  flex-shrink: 0;
+}
+
+.ios-chat-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ios-chat-bubble-col {
+  display: flex;
+  flex-direction: column;
+  max-width: min(76%, 560px);
+  min-width: 0;
+}
+
+.ios-chat-row.is-me .ios-chat-bubble-col {
+  align-items: flex-end;
+}
+
+.ios-chat-row.is-them .ios-chat-bubble-col {
+  align-items: flex-start;
+}
+
+.ios-chat-sender-name {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  margin: 0 0 3px 6px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Bubble Core */
+.ios-chat-bubble {
+  position: relative;
+  padding: 9px 13px;
+  border-radius: 18px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+.ios-chat-row.is-them .ios-chat-bubble {
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--ios-separator);
+  border-bottom-left-radius: 6px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.035);
+}
+
+.ios-chat-row.is-me .ios-chat-bubble {
+  background: var(--ios-blue);
+  color: #ffffff;
+  border-bottom-right-radius: 6px;
+  box-shadow: 0 1px 3px rgba(0, 122, 255, 0.22);
+}
+
+.ios-chat-row.is-optimistic .ios-chat-bubble {
+  opacity: 0.82;
+}
+
+.ios-chat-body {
+  white-space: normal;
+}
+
+.ios-chat-body p {
+  margin: 0 0 6px;
+}
+
+.ios-chat-body p:last-child {
+  margin-bottom: 0;
+}
+
+.ios-chat-body a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ios-chat-row.is-me .ios-chat-body a {
+  color: #ffffff;
+}
+
+.ios-chat-row.is-them .ios-chat-body a {
+  color: var(--ios-blue);
+}
+
+.ios-chat-body img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+  margin: 4px 0;
+}
+
+.ios-chat-body pre,
+.ios-chat-body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  border-radius: 6px;
+}
+
+.ios-chat-body pre {
+  padding: 6px 8px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  background: rgba(0, 0, 0, 0.07);
+}
+
+.ios-chat-row.is-me .ios-chat-body pre {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.ios-chat-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  opacity: 0.72;
+  font-size: 13px;
+}
+
+/* Inline Collapsed Quote Pill & Drawer */
+.ios-chat-quote-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  background: rgba(120, 120, 128, 0.15);
+  color: inherit;
+  opacity: 0.82;
+}
+
+.ios-chat-row.is-me .ios-chat-quote-toggle {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.ios-chat-quote-box {
+  margin-top: 6px;
+  padding: 6px 9px;
+  border-left: 2px solid currentColor;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  opacity: 0.78;
+  white-space: pre-wrap;
+  max-height: 220px;
+  overflow-y: auto;
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.ios-chat-row.is-me .ios-chat-quote-box {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.ios-chat-quote-box[hidden] {
+  display: none !important;
+}
+
+/* Attachments inside Chat Bubble */
+.ios-chat-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.ios-chat-attach-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none !important;
+  background: rgba(120, 120, 128, 0.14);
+  color: inherit !important;
+}
+
+.ios-chat-row.is-me .ios-chat-attach-chip {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+/* Subtle Meta Footer below Bubble */
+.ios-chat-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 3px 6px 0;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+
+.ios-chat-orig-link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  cursor: pointer;
+  opacity: 0.78;
+}
+
+.ios-chat-orig-link:hover {
+  color: var(--ios-blue);
+  opacity: 1;
+}
+
+/* Bottom iMessage-style Quick-Reply Composer */
+.ios-chat-composer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: var(--ios-glass);
+  border-top: 1px solid var(--ios-separator);
+}
+
+.ios-chat-composer-full-btn {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--ios-fill);
+  color: var(--muted-foreground);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.ios-chat-composer-full-btn:hover {
+  background: var(--ios-fill-secondary);
+  color: var(--foreground);
+}
+
+.ios-chat-composer-full-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+.ios-chat-composer-input {
+  flex: 1 1 auto;
+  min-height: 36px;
+  max-height: 120px;
+  padding: 7px 14px;
+  border-radius: 18px;
+  border: 1px solid var(--ios-separator);
+  background: var(--card);
+  color: var(--foreground);
+  font-family: var(--ios-font);
+  font-size: 14px;
+  line-height: 1.4;
+  resize: none;
+  outline: none;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.ios-chat-composer-input:focus {
+  border-color: var(--ios-blue);
+  box-shadow: 0 0 0 2px var(--ios-blue-soft);
+}
+
+.ios-chat-composer-send-btn {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--ios-blue);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: opacity 0.14s ease, transform 0.1s ease;
+}
+
+.ios-chat-composer-send-btn:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+}
+
+.ios-chat-composer-send-btn:not(:disabled):active {
+  transform: scale(0.92);
+}
+
+.ios-chat-composer-send-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* Mobile-specific Chat Window Tweaks */
+@media (max-width: 1023.98px) {
+  .ios-chat-messages {
+    padding: 10px 10px 14px;
+  }
+  .ios-chat-bubble-col {
+    max-width: 82%;
+  }
+  .ios-chat-bubble {
+    font-size: 0.9375rem;
+    padding: 0.5625rem 0.8125rem;
+  }
+  .ios-thread-mode-switch {
+    margin-left: auto;
+  }
+  .ios-thread-mode-btn {
+    height: 1.625rem;
+    padding: 0 0.5625rem;
+    font-size: 0.75rem;
+  }
+  #mail-view[data-mail-reader] .mail-view-thread-frame.ios-chat-mode-active {
+    overflow: hidden !important;
+  }
+}
