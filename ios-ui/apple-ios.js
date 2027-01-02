@@ -1396,15 +1396,21 @@
         parent.removeChild(sib);
         sib = next;
       }
-      cur = parent.nextSibling;
-      // Only remove siblings of ancestors after the cut node
-      while (cur) {
-        var nextAnc = cur.nextSibling;
-        if (cur.textContent && cur.textContent.trim()) {
-          collectedQuotes.push(cur.textContent.trim());
+      // Ascend to parent and continue removing everything after parent up to stopRoot
+      var anc = parent;
+      while (anc && anc !== stopRoot) {
+        var ancParent = anc.parentNode;
+        if (!ancParent) break;
+        var ancSib = anc.nextSibling;
+        while (ancSib) {
+          var nextAnc = ancSib.nextSibling;
+          if (ancSib.textContent && ancSib.textContent.trim()) {
+            collectedQuotes.push(ancSib.textContent.trim());
+          }
+          ancParent.removeChild(ancSib);
+          ancSib = nextAnc;
         }
-        if (cur.parentNode) cur.parentNode.removeChild(cur);
-        cur = nextAnc;
+        anc = ancParent;
       }
       break;
     }
@@ -1479,9 +1485,18 @@
         var after = val.slice(m.index).trim();
         if (after) quoteParts.push(after);
         node.nodeValue = before;
-        // Remove all following siblings after this text node
+        // Remove all following siblings from this node AND all ancestor levels up to body
         if (node.nextSibling) {
           removeFollowingSiblingsAndAscend(node.nextSibling, body, quoteParts);
+        } else if (node.parentNode && node.parentNode !== body) {
+          var pAnc = node.parentNode;
+          while (pAnc && pAnc !== body) {
+            if (pAnc.nextSibling) {
+              removeFollowingSiblingsAndAscend(pAnc.nextSibling, body, quoteParts);
+              break;
+            }
+            pAnc = pAnc.parentNode;
+          }
         }
         break;
       }
