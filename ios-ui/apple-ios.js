@@ -827,6 +827,7 @@
     if (isPracticalActive()) {
       ensureMeta('theme-color', isDark ? '#000000' : '#f2f2f7');
     }
+    ensureMeta('mobile-web-app-capable', 'yes');
     ensureMeta('apple-mobile-web-app-capable', 'yes');
     ensureMeta('apple-mobile-web-app-status-bar-style', isDark ? 'black-translucent' : 'default');
     ensureMeta('apple-mobile-web-app-title', 'Gofer Mail');
@@ -2831,49 +2832,81 @@
     );
   }
 
+  function setThemeCardCheckedState(cardOrLabel, checked) {
+    if (!cardOrLabel) return;
+    var radio = cardOrLabel.querySelector('input[name="theme_style"]');
+    if (radio) {
+      radio.checked = !!checked;
+      if (checked) radio.setAttribute('checked', '');
+      else radio.removeAttribute('checked');
+    }
+    var item = cardOrLabel.querySelector('[data-slot="radio-group-item"]');
+    if (item) {
+      item.setAttribute('aria-checked', checked ? 'true' : 'false');
+      item.setAttribute('tabindex', checked ? '0' : '-1');
+      if (checked) {
+        item.setAttribute('data-checked', '');
+        item.setAttribute('data-composite-item-active', '');
+        item.removeAttribute('data-unchecked');
+      } else {
+        item.removeAttribute('data-checked');
+        item.removeAttribute('data-composite-item-active');
+        item.setAttribute('data-unchecked', '');
+      }
+    }
+    var indicator = cardOrLabel.querySelector('[data-slot="radio-group-indicator"]');
+    if (indicator) {
+      if (checked) {
+        indicator.setAttribute('data-checked', '');
+        indicator.removeAttribute('data-unchecked');
+        indicator.removeAttribute('hidden');
+      } else {
+        indicator.removeAttribute('data-checked');
+        indicator.setAttribute('data-unchecked', '');
+        indicator.setAttribute('hidden', '');
+      }
+    }
+  }
+
   function syncPracticalPickerUI() {
     var picker = document.querySelector('[data-theme-picker]');
     if (!picker) return;
-    var practicalRadio = picker.querySelector('input[name="theme_style"][data-ios-practical-radio="1"]');
+    var practicalCard = picker.querySelector('[data-theme-card="practical"]');
+    var practicalRadio = practicalCard && practicalCard.querySelector('input[name="theme_style"][data-ios-practical-radio="1"]');
     var practicalPrev = picker.querySelector('[data-theme-preview][data-theme="practical"]');
     var isDark = document.documentElement.classList.contains('dark');
     if (practicalPrev) {
       practicalPrev.classList.toggle('dark', isDark);
     }
-    if (!practicalRadio) return;
+    if (!practicalCard || !practicalRadio) return;
 
     var active = isPracticalActive();
-    var allRadios = document.querySelectorAll('input[name="theme_style"]');
+    var allCards = document.querySelectorAll('[data-theme-card]');
     if (active) {
-      for (var i = 0; i < allRadios.length; i++) {
-        if (allRadios[i] !== practicalRadio) {
-          allRadios[i].checked = false;
-        }
+      for (var i = 0; i < allCards.length; i++) {
+        setThemeCardCheckedState(allCards[i], allCards[i] === practicalCard);
       }
-      practicalRadio.checked = true;
     } else {
-      practicalRadio.checked = false;
-      // Ensure the active native theme radio is checked when leaving practical mode
-      var anyChecked = false;
-      for (var j = 0; j < allRadios.length; j++) {
-        if (allRadios[j].checked) { anyChecked = true; break; }
-      }
-      if (!anyChecked && typeof window.GoferSettings !== 'undefined' && typeof window.GoferSettings.get === 'function') {
-        var curStyle = window.GoferSettings.get('theme_style') || 'classic';
-        var curCustomId = window.GoferSettings.get('custom_theme_active') || '';
-        for (var k = 0; k < allRadios.length; k++) {
-          var r = allRadios[k];
-          if (r === practicalRadio) continue;
-          if (curStyle === 'custom' && curCustomId) {
-            if (r.getAttribute('data-custom-theme-id') === curCustomId) {
-              r.checked = true;
-              break;
-            }
-          } else if (!r.hasAttribute('data-custom-theme-id') && r.value === curStyle) {
-            r.checked = true;
-            break;
-          }
+      setThemeCardCheckedState(practicalCard, false);
+      // Determine which native/custom card should be checked
+      var curStyle = (typeof window.GoferSettings !== 'undefined' && typeof window.GoferSettings.get === 'function')
+        ? (window.GoferSettings.get('theme_style') || 'classic')
+        : (document.documentElement.getAttribute('data-theme') || 'classic');
+      var curCustomId = (typeof window.GoferSettings !== 'undefined' && typeof window.GoferSettings.get === 'function')
+        ? (window.GoferSettings.get('custom_theme_active') || '')
+        : '';
+      for (var k = 0; k < allCards.length; k++) {
+        var c = allCards[k];
+        if (c === practicalCard) continue;
+        var r = c.querySelector('input[name="theme_style"]');
+        if (!r) continue;
+        var shouldCheck = false;
+        if (curStyle === 'custom' && curCustomId) {
+          shouldCheck = r.getAttribute('data-custom-theme-id') === curCustomId;
+        } else {
+          shouldCheck = !r.hasAttribute('data-custom-theme-id') && r.value === curStyle;
         }
+        setThemeCardCheckedState(c, shouldCheck);
       }
     }
   }
@@ -2903,7 +2936,15 @@
       }
 
       var label = card.querySelector('label');
-      if (label) label.removeAttribute('for');
+      if (label) {
+        label.removeAttribute('for');
+        label.id = 'templ-radio-practical-label';
+      }
+
+      var radioItem = card.querySelector('[data-slot="radio-group-item"]');
+      if (radioItem) {
+        radioItem.setAttribute('aria-labelledby', 'templ-radio-practical-label');
+      }
 
       var radio = card.querySelector('input[name="theme_style"]');
       if (radio) {
@@ -2913,7 +2954,6 @@
         radio.removeAttribute('checked');
         radio.disabled = false;
         radio.setAttribute('data-ios-practical-radio', '1');
-        radio.checked = isPracticalActive();
       }
 
       var prev = card.querySelector('[data-theme-preview]');
@@ -2928,19 +2968,15 @@
         prev.innerHTML = buildPracticalPreviewHtml();
       }
 
-      // Replace card title and description text nodes cleanly (preserve exact Tailwind typography & radio dot)
-      var footerRoot = (prev && prev.nextElementSibling) || label || card;
-      var textTargets = [];
-      var walker = document.createTreeWalker(footerRoot, NodeFilter.SHOW_TEXT, null);
-      var tNode;
-      while ((tNode = walker.nextNode())) {
-        if (tNode.nodeValue && tNode.nodeValue.trim()) {
-          textTargets.push(tNode);
-        }
+      // Replace title & subtitle spans that follow the preview element
+      if (prev) {
+        var titleEl = prev.nextElementSibling;
+        var descEl = titleEl && titleEl.nextElementSibling;
+        if (titleEl) titleEl.textContent = '实用';
+        if (descEl) descEl.textContent = '清爽现代，效率增强';
       }
-      if (textTargets.length >= 1) textTargets[0].nodeValue = '实用';
-      if (textTargets.length >= 2) textTargets[1].nodeValue = '清爽现代，多账号效率增强';
 
+      setThemeCardCheckedState(card, isPracticalActive());
       picker.appendChild(card);
     }
 
@@ -3064,7 +3100,42 @@
     setTimeout(syncPracticalPickerUI, 80);
   }
 
-  // Capture-phase listener: seamlessly intercept clicks on "实用" vs built-in/custom theme radios
+  // Capture-phase click & change listeners: seamlessly synchronize shadcn-templ radio-group & "实用" card
+  document.addEventListener(
+    'click',
+    function (ev) {
+      var target = ev.target;
+      if (!target || !target.closest) return;
+      // Ignore top-right edit/discard pencil buttons on built-in/custom cards
+      if (target.closest('[data-theme-colors-edit], [data-theme-colors-discard], [data-custom-theme-edit], [data-custom-theme-delete], button')) {
+        return;
+      }
+      var card = target.closest('[data-theme-card]');
+      if (!card) return;
+      var cardType = card.getAttribute('data-theme-card');
+      if (cardType === 'practical') {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        ev.stopPropagation();
+        setPracticalTheme(true);
+        return;
+      }
+      // Clicked Classic / Minimal / Express / a Custom theme card while in Practical mode
+      if (isPracticalActive()) {
+        var nativeRadio = card.querySelector('input[name="theme_style"]');
+        setPracticalTheme(false);
+        if (nativeRadio && !nativeRadio.hasAttribute('data-custom-theme-id') && typeof window.GoferSettings !== 'undefined' && typeof window.GoferSettings.set === 'function') {
+          window.GoferSettings.set('theme_style', nativeRadio.value);
+        }
+        requestAnimationFrame(syncPracticalPickerUI);
+        setTimeout(syncPracticalPickerUI, 80);
+      } else {
+        requestAnimationFrame(syncPracticalPickerUI);
+      }
+    },
+    true
+  );
+
   document.addEventListener(
     'change',
     function (ev) {
@@ -3081,6 +3152,8 @@
       // User picked Classic / Minimal / Express / a Custom theme -> exit Practical theme immediately
       if (target.checked && isPracticalActive()) {
         setPracticalTheme(false);
+      } else {
+        requestAnimationFrame(syncPracticalPickerUI);
       }
     },
     true
