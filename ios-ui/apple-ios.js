@@ -19,10 +19,39 @@
   if (window.__goferIosUiInit) return;
   window.__goferIosUiInit = true;
 
+  var PRACTICAL_THEME_KEY = 'gofer_ios_practical_theme_v1';
   var EXPANDED_STORAGE_KEY = 'gofer_ios_expanded_accounts_v1';
   var DESKTOP_HINT_DISMISSED_KEY = 'gofer_ios_desktop_hint_dismissed_v1';
   var rIC = window.requestIdleCallback || function (fn) { return setTimeout(fn, 48); };
   var lastAppliedRootPx = 0;
+  var suppressThemeChangeReset = false;
+
+  function readPracticalPreference() {
+    try {
+      return localStorage.getItem(PRACTICAL_THEME_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function isPracticalActive() {
+    return !!(document.documentElement && document.documentElement.getAttribute('data-ios-theme') === 'practical');
+  }
+
+  function applyPracticalRootAttr(enabled) {
+    var html = document.documentElement;
+    if (!html) return;
+    if (enabled) {
+      html.setAttribute('data-ios-theme', 'practical');
+    } else {
+      html.removeAttribute('data-ios-theme');
+    }
+  }
+
+  // Sync attribute immediately on script evaluation
+  applyPracticalRootAttr(readPracticalPreference());
+  // Clear legacy dark override that conflicted with Gofer's native Light/Dark toggle
+  try { localStorage.removeItem('gofer_ios_dark_override'); } catch (e) {}
 
   /* ========================================================================
      Dynamic Viewport & DPI Scale Engine (Honor Magic 6 / Flagship Mobile)
@@ -38,7 +67,12 @@
     if (!vml) return;
     var rootPx = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
     var isSmall = window.matchMedia && window.matchMedia('(max-width: 1023.98px)').matches;
-    var rowRem = vml.viewMode === 'table' ? 2.75 : (isSmall ? 5.5 : 7.0625);
+    var rowRem;
+    if (isPracticalActive()) {
+      rowRem = vml.viewMode === 'table' ? 2.75 : (isSmall ? 5.5 : 7.0625);
+    } else {
+      rowRem = vml.viewMode === 'table' ? 2.75 : (typeof vml._iosOrigItemRem === 'number' ? vml._iosOrigItemRem : (isSmall ? 5.25 : 6.75));
+    }
     var nextItemH = Math.round(rowRem * rootPx);
     var nextSubH = Math.round((vml.viewMode === 'table' ? 2 : 3) * rootPx);
     if (nextItemH > 0 && Math.abs((vml.itemHeight || 0) - nextItemH) >= 2) {
@@ -83,6 +117,18 @@
   function applyDynamicViewportScale() {
     var html = document.documentElement;
     if (!html) return;
+    if (!isPracticalActive()) {
+      var hadDesktop = html.classList.contains('ios-phone-desktop-mode');
+      html.classList.remove('ios-phone-desktop-mode');
+      html.style.removeProperty('--ios-vp-scale');
+      html.style.removeProperty('font-size');
+      if (hadDesktop || lastAppliedRootPx !== 0) {
+        lastAppliedRootPx = 0;
+        requestAnimationFrame(syncVirtualListRowMetrics);
+      }
+      mountDesktopModeHint(false);
+      return;
+    }
     var vw = window.innerWidth || html.clientWidth || 0;
     var vh = window.innerHeight || html.clientHeight || 0;
     var isTouch =
@@ -440,6 +486,7 @@
       'touchstart',
       function (ev) {
         swipe = null;
+        if (!isPracticalActive()) return;
         if (!isMobileViewport() || !ev.touches || ev.touches.length !== 1) return;
         if (document.body && document.body.classList.contains('ios-reading-mail')) return;
         var tgt = ev.target;
@@ -628,6 +675,7 @@
   }
 
   function enhanceMailCardElement(card) {
+    if (!isPracticalActive()) return;
     if (!card || card.nodeType !== 1) return;
     var fromEl = card.querySelector('[data-mail-card-field="from"]');
     if (!fromEl || fromEl.getAttribute('data-ios-account-enhanced') === '1') return;
@@ -664,8 +712,31 @@
     fromEl.appendChild(pill);
   }
 
+  function restoreMailCardsIn(root) {
+    if (!root || !root.querySelectorAll) return;
+    var enhanced = root.querySelectorAll('[data-mail-card-field="from"][data-ios-account-enhanced="1"]');
+    for (var i = 0; i < enhanced.length; i++) {
+      var fromEl = enhanced[i];
+      var nameSpan = fromEl.querySelector(':scope > .ios-from-name');
+      var pill = fromEl.querySelector(':scope > .ios-from-account');
+      if (pill) pill.remove();
+      if (nameSpan) {
+        while (nameSpan.firstChild) {
+          fromEl.insertBefore(nameSpan.firstChild, nameSpan);
+        }
+        nameSpan.remove();
+      }
+      fromEl.classList.remove('ios-from-with-account');
+      fromEl.removeAttribute('data-ios-account-enhanced');
+    }
+  }
+
   function enhanceMailCardsIn(root) {
     if (!root || !root.querySelectorAll) return;
+    if (!isPracticalActive()) {
+      restoreMailCardsIn(root);
+      return;
+    }
     if (root.classList && root.classList.contains('mail-list-card')) {
       enhanceMailCardElement(root);
       return;
@@ -734,6 +805,7 @@
   }
 
   function tagSplitButtons() {
+    if (!isPracticalActive()) return;
     var leftBtns = document.querySelectorAll('.btn-skeuo.rounded-r-none');
     for (var i = 0; i < leftBtns.length; i++) {
       var parent = leftBtns[i].parentElement;
@@ -752,7 +824,9 @@
 
   function syncThemeColor() {
     var isDark = document.documentElement.classList.contains('dark');
-    ensureMeta('theme-color', isDark ? '#000000' : '#f2f2f7');
+    if (isPracticalActive()) {
+      ensureMeta('theme-color', isDark ? '#000000' : '#f2f2f7');
+    }
     ensureMeta('apple-mobile-web-app-capable', 'yes');
     ensureMeta('apple-mobile-web-app-status-bar-style', isDark ? 'black-translucent' : 'default');
     ensureMeta('apple-mobile-web-app-title', 'Gofer Mail');
@@ -765,24 +839,24 @@
       btn.innerHTML = isDark ? sunSvg() + '<span>浅色</span>' : moonSvg() + '<span>深色</span>';
       btn.setAttribute('aria-label', isDark ? '切换浅色外观' : '切换深色外观');
     }
+    var practicalPrev = document.querySelector('[data-theme-preview][data-theme="practical"]');
+    if (practicalPrev) {
+      practicalPrev.classList.toggle('dark', isDark);
+    }
   }
 
   function toggleDarkMode() {
     var html = document.documentElement;
     var nextDark = !html.classList.contains('dark');
-    html.classList.toggle('dark', nextDark);
-    try {
-      localStorage.setItem('gofer_ios_dark_override', nextDark ? 'dark' : 'light');
-    } catch (e) {}
+    if (typeof window.GoferSettings !== 'undefined' && typeof window.GoferSettings.set === 'function') {
+      window.GoferSettings.set('theme', nextDark ? 'dark' : 'light');
+    } else {
+      html.classList.toggle('dark', nextDark);
+    }
     syncThemeColor();
   }
 
   function applySavedMode() {
-    try {
-      var saved = localStorage.getItem('gofer_ios_dark_override');
-      if (saved === 'dark') document.documentElement.classList.add('dark');
-      else if (saved === 'light') document.documentElement.classList.remove('dark');
-    } catch (e) {}
     syncThemeColor();
   }
 
@@ -795,6 +869,7 @@
   }
 
   function mountMobileTabBar() {
+    if (!isPracticalActive()) return;
     if (!document.getElementById('app-shell')) return;
     var existing = document.getElementById('ios-mobile-tabbar');
     var active = getActiveTab();
@@ -967,6 +1042,7 @@
   }
 
   function mountMarkAllReadButton() {
+    if (!isPracticalActive()) return;
     var folderID = getCurrentMailFolderId();
     var markable = isFolderMarkable(folderID);
 
@@ -1078,6 +1154,10 @@
 
   function enhanceMobileMailReader() {
     syncBodyClasses();
+    if (!isPracticalActive()) {
+      closeReaderOverflowMenu();
+      return;
+    }
     if (!window.matchMedia || !window.matchMedia('(max-width: 1023.98px)').matches) {
       closeReaderOverflowMenu();
       return;
@@ -1912,6 +1992,7 @@
   }
 
   function enhanceThreadChatView() {
+    if (!isPracticalActive()) return;
     var mailView = document.getElementById('mail-view');
     if (!mailView) return;
     var threadFrame = mailView.querySelector('.mail-view-thread-frame');
@@ -2056,6 +2137,7 @@
   });
 
   function mountThemeToggle() {
+    if (!isPracticalActive()) return;
     if (document.getElementById('ios-theme-toggle-btn')) return;
     var sidebar = document.querySelector('aside.app-drawer');
     if (!sidebar) return;
@@ -2287,6 +2369,7 @@
   }
 
   function enhanceSidebarAccounts() {
+    if (!isPracticalActive()) return;
     enhanceMobileUnifiedFolders();
     var expandedMap = loadExpandedMap();
     var accounts = document.querySelectorAll('[data-sidebar-account]:not([data-sidebar-account="__unified__"])');
@@ -2345,6 +2428,7 @@
   window.addEventListener(
     'click',
     function (ev) {
+      if (!isPracticalActive()) return;
       var target = ev.target;
       if (!target || !target.closest) return;
       var toggleBtn = target.closest('.sidebar-account-toggle');
@@ -2386,6 +2470,10 @@
     var vml = scrollEl._virtualMailList;
     if (vml.__iosSmoothPatched) return true;
     vml.__iosSmoothPatched = true;
+    var initRootPx = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
+    if (typeof vml.itemHeight === 'number' && vml.itemHeight > 0 && vml.viewMode !== 'table') {
+      vml._iosOrigItemRem = vml.itemHeight / initRootPx;
+    }
 
     // 1. Larger overscan, expanded chunk cache & ZERO sluggish FLIP/WAAPI row transitions!
     var TARGET_OVERSCAN = 18;
@@ -2702,11 +2790,235 @@
     }, 150);
   }
 
-  function init() {
+  /* ========================================================================
+     Practical Theme Picker ("实用") — 4th Visual Style alongside Built-in Themes
+     - Preserves Classic / Minimal / Express / Custom themes 100% natively
+     - Clones Gofer's native card markup so borders, hover, and radio rings
+       blend seamlessly under every built-in theme
+     ======================================================================== */
+  function buildPracticalPreviewHtml() {
+    return (
+      '<div class="ios-prev-sidebar">' +
+        '<div class="ios-prev-nav is-active"></div>' +
+        '<div class="ios-prev-nav" style="width:68%"></div>' +
+        '<div class="ios-prev-nav" style="width:78%"></div>' +
+        '<div class="ios-prev-nav" style="width:55%;margin-top:auto"></div>' +
+      '</div>' +
+      '<div class="ios-prev-list">' +
+        '<div class="ios-prev-row is-selected">' +
+          '<span class="ios-prev-dot"></span>' +
+          '<div class="ios-prev-lines"><div class="ios-prev-line"></div><div class="ios-prev-line is-muted"></div></div>' +
+        '</div>' +
+        '<div class="ios-prev-row">' +
+          '<span class="ios-prev-dot"></span>' +
+          '<div class="ios-prev-lines"><div class="ios-prev-line"></div><div class="ios-prev-line is-muted"></div></div>' +
+        '</div>' +
+        '<div class="ios-prev-row">' +
+          '<div class="ios-prev-lines"><div class="ios-prev-line" style="width:80%"></div><div class="ios-prev-line is-muted"></div></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ios-prev-pane">' +
+        '<div class="ios-prev-bubbles">' +
+          '<div class="ios-prev-bubble-them"></div>' +
+          '<div class="ios-prev-bubble-me"></div>' +
+          '<div class="ios-prev-bubble-them" style="width:56%"></div>' +
+        '</div>' +
+        '<div class="ios-prev-actions">' +
+          '<div class="ios-prev-btn-primary"></div>' +
+          '<div class="ios-prev-btn-ghost"></div>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function syncPracticalPickerUI() {
+    var picker = document.querySelector('[data-theme-picker]');
+    if (!picker) return;
+    var practicalRadio = picker.querySelector('input[name="theme_style"][data-ios-practical-radio="1"]');
+    var practicalPrev = picker.querySelector('[data-theme-preview][data-theme="practical"]');
+    var isDark = document.documentElement.classList.contains('dark');
+    if (practicalPrev) {
+      practicalPrev.classList.toggle('dark', isDark);
+    }
+    if (!practicalRadio) return;
+
+    var active = isPracticalActive();
+    var allRadios = document.querySelectorAll('input[name="theme_style"]');
+    if (active) {
+      for (var i = 0; i < allRadios.length; i++) {
+        if (allRadios[i] !== practicalRadio) {
+          allRadios[i].checked = false;
+        }
+      }
+      practicalRadio.checked = true;
+    } else {
+      practicalRadio.checked = false;
+      // Ensure the active native theme radio is checked when leaving practical mode
+      var anyChecked = false;
+      for (var j = 0; j < allRadios.length; j++) {
+        if (allRadios[j].checked) { anyChecked = true; break; }
+      }
+      if (!anyChecked && typeof window.GoferSettings !== 'undefined' && typeof window.GoferSettings.get === 'function') {
+        var curStyle = window.GoferSettings.get('theme_style') || 'classic';
+        var curCustomId = window.GoferSettings.get('custom_theme_active') || '';
+        for (var k = 0; k < allRadios.length; k++) {
+          var r = allRadios[k];
+          if (r === practicalRadio) continue;
+          if (curStyle === 'custom' && curCustomId) {
+            if (r.getAttribute('data-custom-theme-id') === curCustomId) {
+              r.checked = true;
+              break;
+            }
+          } else if (!r.hasAttribute('data-custom-theme-id') && r.value === curStyle) {
+            r.checked = true;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  function mountPracticalThemeCard() {
+    var picker = document.querySelector('[data-theme-picker]');
+    if (!picker) return;
+    picker.classList.add('ios-theme-picker-4col');
+
+    if (!picker.querySelector('[data-theme-card="practical"]')) {
+      var tpl =
+        picker.querySelector('[data-theme-card="classic"]') ||
+        picker.querySelector('[data-theme-card="minimal"]') ||
+        picker.querySelector('[data-theme-card]');
+      if (!tpl) return;
+
+      var card = tpl.cloneNode(true);
+      card.setAttribute('data-theme-card', 'practical');
+      card.removeAttribute('data-custom-theme-id');
+
+      // Remove top-right pencil / reset floating action buttons cloned from built-in cards
+      var extraBtns = card.querySelectorAll('[data-theme-colors-edit], [data-theme-colors-discard], button');
+      for (var b = 0; b < extraBtns.length; b++) {
+        var holder = extraBtns[b].closest('div.absolute');
+        if (holder && holder.parentNode === card) holder.remove();
+        else extraBtns[b].remove();
+      }
+
+      var label = card.querySelector('label');
+      if (label) label.removeAttribute('for');
+
+      var radio = card.querySelector('input[name="theme_style"]');
+      if (radio) {
+        radio.value = 'practical';
+        radio.removeAttribute('id');
+        radio.removeAttribute('data-custom-theme-id');
+        radio.removeAttribute('checked');
+        radio.disabled = false;
+        radio.setAttribute('data-ios-practical-radio', '1');
+        radio.checked = isPracticalActive();
+      }
+
+      var prev = card.querySelector('[data-theme-preview]');
+      if (prev) {
+        prev.setAttribute('data-theme', 'practical');
+        prev.removeAttribute('style');
+        // Preserve Gofer's exact height & bottom margin (h-36 mb-2)
+        prev.className = 'h-36 mb-2 overflow-hidden';
+        if (document.documentElement.classList.contains('dark')) {
+          prev.classList.add('dark');
+        }
+        prev.innerHTML = buildPracticalPreviewHtml();
+      }
+
+      // Replace card title and description text nodes cleanly (preserve exact Tailwind typography & radio dot)
+      var footerRoot = (prev && prev.nextElementSibling) || label || card;
+      var textTargets = [];
+      var walker = document.createTreeWalker(footerRoot, NodeFilter.SHOW_TEXT, null);
+      var tNode;
+      while ((tNode = walker.nextNode())) {
+        if (tNode.nodeValue && tNode.nodeValue.trim()) {
+          textTargets.push(tNode);
+        }
+      }
+      if (textTargets.length >= 1) textTargets[0].nodeValue = '实用';
+      if (textTargets.length >= 2) textTargets[1].nodeValue = '清爽现代，多账号效率增强';
+
+      picker.appendChild(card);
+    }
+
+    syncPracticalPickerUI();
+  }
+
+  function teardownPracticalEnhancements() {
+    closeReaderOverflowMenu();
     applyDynamicViewportScale();
-    patchMobileBackNavigation();
-    hookCardLayoutSettings();
-    applySavedMode();
+
+    var idsToRemove = [
+      'ios-theme-toggle-btn',
+      'ios-mobile-tabbar',
+      'ios-mark-all-read-btn',
+      'ios-mobile-mark-read-btn',
+      'ios-reader-overflow-menu',
+      'ios-desktop-mode-banner',
+      'ios-unified-more-toggle'
+    ];
+    for (var i = 0; i < idsToRemove.length; i++) {
+      var el = document.getElementById(idsToRemove[i]);
+      if (el) el.remove();
+    }
+
+    // Restore split buttons class
+    var splits = document.querySelectorAll('.ios-split-btn');
+    for (var s = 0; s < splits.length; s++) splits[s].classList.remove('ios-split-btn');
+
+    // Restore unified secondary folder classes
+    var secFolders = document.querySelectorAll('.ios-unified-secondary-folder');
+    for (var sf = 0; sf < secFolders.length; sf++) secFolders[sf].classList.remove('ios-unified-secondary-folder');
+    var unifiedInners = document.querySelectorAll('[data-ios-unified-more-open]');
+    for (var ui = 0; ui < unifiedInners.length; ui++) unifiedInners[ui].removeAttribute('data-ios-unified-more-open');
+
+    // Restore sidebar sub-accounts to native Gofer state
+    var accounts = document.querySelectorAll('[data-sidebar-account]:not([data-sidebar-account="__unified__"])');
+    for (var a = 0; a < accounts.length; a++) {
+      var acc = accounts[a];
+      acc.classList.remove('ios-account-inbox-active');
+      acc.removeAttribute('data-ios-collapsed');
+      var toggleBtn = acc.querySelector(':scope > .sidebar-account-toggle');
+      if (toggleBtn) {
+        toggleBtn.removeAttribute('data-ios-split-bound');
+        var badge = toggleBtn.querySelector('.ios-account-unread-badge');
+        if (badge) badge.remove();
+        var chevWrap = toggleBtn.querySelector('.ios-account-chevron-btn');
+        if (chevWrap) {
+          var innerChev = chevWrap.querySelector('.sidebar-account-chevron');
+          if (innerChev) toggleBtn.insertBefore(innerChev, chevWrap);
+          chevWrap.remove();
+        }
+      }
+    }
+
+    // Restore mail cards to native sender layout
+    restoreMailCardsIn(document);
+
+    // Restore multi-message thread view to native cross-section
+    var threadFrames = document.querySelectorAll('.mail-view-thread-frame');
+    for (var tf = 0; tf < threadFrames.length; tf++) {
+      threadFrames[tf].classList.remove('ios-chat-mode-active');
+      threadFrames[tf].removeAttribute('data-ios-chat-built');
+      var sw = threadFrames[tf].querySelector('.ios-thread-mode-switch');
+      if (sw) sw.remove();
+      var st = threadFrames[tf].querySelector('.ios-chat-stage');
+      if (st) st.remove();
+    }
+
+    if (document.body) {
+      document.body.classList.remove('ios-login-page', 'ios-has-shell', 'ios-reading-mail');
+    }
+
+    syncVirtualListRowMetrics();
+    syncThemeColor();
+  }
+
+  function applyPracticalEnhancements() {
+    applyDynamicViewportScale();
     syncBodyClasses();
     tagSplitButtons();
     mountMobileTabBar();
@@ -2718,7 +3030,102 @@
     enhanceThreadChatView();
     observeMailViewMutations();
     ensureVirtualListPatched();
+    syncVirtualListRowMetrics();
     enhanceMailCardsIn(document.getElementById('mail-list-scroll') || document);
+    syncThemeColor();
+  }
+
+  function setPracticalTheme(enabled) {
+    try {
+      localStorage.setItem(PRACTICAL_THEME_KEY, enabled ? '1' : '0');
+    } catch (e) {}
+    applyPracticalRootAttr(enabled);
+
+    if (enabled) {
+      // If underlying native style is Express (locks dark mode & fonts) or Custom, switch underlying base to Minimal
+      if (typeof window.GoferSettings !== 'undefined' && typeof window.GoferSettings.get === 'function') {
+        var baseStyle = window.GoferSettings.get('theme_style') || 'classic';
+        if (baseStyle === 'express' || baseStyle === 'custom') {
+          suppressThemeChangeReset = true;
+          try {
+            window.GoferSettings.set('theme_style', 'minimal');
+          } finally {
+            setTimeout(function () { suppressThemeChangeReset = false; }, 120);
+          }
+        }
+      }
+      applyPracticalEnhancements();
+    } else {
+      teardownPracticalEnhancements();
+    }
+
+    mountPracticalThemeCard();
+    syncPracticalPickerUI();
+    setTimeout(syncPracticalPickerUI, 80);
+  }
+
+  // Capture-phase listener: seamlessly intercept clicks on "实用" vs built-in/custom theme radios
+  document.addEventListener(
+    'change',
+    function (ev) {
+      var target = ev.target;
+      if (!target || !target.matches || !target.matches('input[name="theme_style"]')) return;
+      if (target.getAttribute('data-ios-practical-radio') === '1') {
+        ev.stopImmediatePropagation();
+        ev.stopPropagation();
+        if (target.checked) {
+          setPracticalTheme(true);
+        }
+        return;
+      }
+      // User picked Classic / Minimal / Express / a Custom theme -> exit Practical theme immediately
+      if (target.checked && isPracticalActive()) {
+        setPracticalTheme(false);
+      }
+    },
+    true
+  );
+
+  // Sync when Gofer changes theme / theme_style / custom_theme programmatically (e.g. "新建主题" saved)
+  function bindGoferSettingsHooks() {
+    if (window.__iosGoferSettingsHooked || !document.body) return;
+    window.__iosGoferSettingsHooked = true;
+    document.body.addEventListener('gofer:settings-changed', function (ev) {
+      var d = ev && ev.detail;
+      if (!d) return;
+      if (d.key === 'theme') {
+        syncThemeColor();
+        syncPracticalPickerUI();
+      } else if ((d.key === 'theme_style' || d.key === 'custom_theme_active') && !suppressThemeChangeReset) {
+        if (isPracticalActive()) {
+          setPracticalTheme(false);
+        } else {
+          syncPracticalPickerUI();
+        }
+      }
+    });
+    document.addEventListener('gofer:custom-themes-changed', function () {
+      setTimeout(function () {
+        mountPracticalThemeCard();
+        syncPracticalPickerUI();
+      }, 160);
+    });
+  }
+
+  function init() {
+    applyPracticalRootAttr(readPracticalPreference());
+    bindGoferSettingsHooks();
+    mountPracticalThemeCard();
+    if (isPracticalActive()) {
+      applyPracticalEnhancements();
+    } else {
+      applyDynamicViewportScale();
+      syncThemeColor();
+      syncPracticalPickerUI();
+    }
+    patchMobileBackNavigation();
+    hookCardLayoutSettings();
+    ensureVirtualListPatched();
   }
 
   var resizeRaf = 0;
@@ -2766,23 +3173,29 @@
 
       patchMobileBackNavigation();
       hookCardLayoutSettings();
-      syncBodyClasses();
-      tagSplitButtons();
-      mountMobileTabBar();
-      mountThemeToggle();
-      mountMarkAllReadButton();
-      enhanceMobileMailReader();
-      enhanceThreadChatView();
-      observeMailViewMutations();
+      bindGoferSettingsHooks();
+      mountPracticalThemeCard();
       syncThemeColor();
-      if (needSidebar) {
-        enhanceSidebarAccounts();
-        observeSidebarMutations();
+      if (isPracticalActive()) {
+        syncBodyClasses();
+        tagSplitButtons();
+        mountMobileTabBar();
+        mountThemeToggle();
+        mountMarkAllReadButton();
+        enhanceMobileMailReader();
+        enhanceThreadChatView();
+        observeMailViewMutations();
+        if (needSidebar) {
+          enhanceSidebarAccounts();
+          observeSidebarMutations();
+        } else {
+          syncActiveAccountHighlight();
+        }
+        enhanceMailCardsIn(target || document.getElementById('mail-list-scroll'));
       } else {
-        syncActiveAccountHighlight();
+        syncPracticalPickerUI();
       }
       ensureVirtualListPatched();
-      enhanceMailCardsIn(target || document.getElementById('mail-list-scroll'));
     });
   }
 
